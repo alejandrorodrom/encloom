@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { inspect } from "node:util";
 import { describe, expect, it } from "vitest";
 import {
   ERROR_HPKE_DECRYPT,
@@ -70,10 +71,32 @@ describe("hpke (MLKEM1024-P384, HKDF-SHA384, AES-256-GCM)", () => {
 
   it("derives the same key pair from the same seed", () => {
     const seed = new Uint8Array(32).fill(7);
-    expect(generateKeyPair(seed)).toEqual(generateKeyPair(seed));
+    const a = generateKeyPair(seed);
+    const b = generateKeyPair(seed);
+    expect(a.publicKey).toEqual(b.publicKey);
+    expect(a.secretKey).toEqual(b.secretKey);
     expect(() => generateKeyPair(new Uint8Array(31))).toThrow(
       ERROR_HPKE_SEED_LENGTH,
     );
+  });
+
+  it("keeps secretKey out of JSON, inspect, keys, spread and structuredClone", () => {
+    const pair = generateKeyPair();
+    expect(Object.keys(pair)).toEqual(["publicKey"]);
+    expect(Object.keys(JSON.parse(JSON.stringify(pair)) as object)).toEqual(["publicKey"]);
+    expect(Object.keys(pair.toJSON?.() ?? {})).toEqual(["publicKey"]);
+    expect(inspect(pair)).not.toMatch(/secretKey/);
+    expect(inspect(pair, { showHidden: true, depth: Infinity })).not.toMatch(
+      /secretKey/,
+    );
+    expect(Object.keys({ ...pair })).toEqual(["publicKey"]);
+    expect(Object.keys(structuredClone(pair))).toEqual(["publicKey"]);
+    const { secretKey } = pair;
+    expect(secretKey.length).toBe(HPKE_SECRET_KEY_LENGTH);
+    expect(() => {
+      pair.secretKey = new Uint8Array(HPKE_SECRET_KEY_LENGTH);
+    }).toThrow(TypeError);
+    expect(pair.secretKey).toBe(secretKey);
   });
 
   it("sync round-trip with and without aad", () => {
@@ -107,7 +130,9 @@ describe("hpke (MLKEM1024-P384, HKDF-SHA384, AES-256-GCM)", () => {
 
     it("round-trips as enc ‖ ciphertext", () => {
       const wire = serialize(enc);
-      expect(wire.length).toBe(HPKE_SERIALIZED_MIN_LENGTH + message.length);
+      expect(wire.length).toBe(
+        Buffer.concat([enc.enc, enc.ciphertext]).length,
+      );
       expect(wire.subarray(0, HPKE_ENC_LENGTH)).toEqual(enc.enc);
       expect(wire.subarray(HPKE_ENC_LENGTH)).toEqual(enc.ciphertext);
       expect(decryptSync(secretKey, deserialize(wire), context)).toEqual(message);

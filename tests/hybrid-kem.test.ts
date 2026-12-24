@@ -4,6 +4,7 @@ import {
   hkdfSync,
 } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { inspect } from "node:util";
 import { ml_kem1024 } from "@noble/post-quantum/ml-kem.js";
 import { describe, expect, it } from "vitest";
 import {
@@ -98,6 +99,27 @@ describe("hybrid-kem", () => {
     expect(() => generateKeyPair(new Uint8Array(32))).toThrow(
       ERROR_ML_KEM_SEED_LENGTH,
     );
+  });
+
+  it("keeps secretKey and mlKemSeed out of JSON, inspect, keys, spread and structuredClone", () => {
+    const pair = generateKeyPair();
+    expect(Object.keys(pair)).toEqual(["publicKey"]);
+    expect(Object.keys(JSON.parse(JSON.stringify(pair)) as object)).toEqual(["publicKey"]);
+    expect(Object.keys(pair.toJSON?.() ?? {})).toEqual(["publicKey"]);
+    expect(inspect(pair, { depth: Infinity })).not.toMatch(/secretKey|SecretKey|mlKemSeed/);
+    expect(inspect(pair, { showHidden: true, depth: Infinity })).not.toMatch(
+      /secretKey|SecretKey|mlKemSeed/,
+    );
+    expect(Object.keys({ ...pair })).toEqual(["publicKey"]);
+    expect(Object.keys(structuredClone(pair))).toEqual(["publicKey"]);
+    const { secretKey, mlKemSeed } = pair;
+    expect(secretKey.mlKemSecretKey.length).toBe(3168);
+    expect(secretKey.ecdhSecretKey.length).toBe(48);
+    expect(mlKemSeed.length).toBe(64);
+    expect(() => {
+      pair.mlKemSeed = new Uint8Array(64);
+    }).toThrow(TypeError);
+    expect(pair.mlKemSeed).toBe(mlKemSeed);
   });
 
   it("sync encrypt and decrypt round-trip", () => {

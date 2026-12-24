@@ -14,6 +14,7 @@ import {
 import { assert } from "./helpers/validators";
 import type { MlKemEncapsulation, MlKemKeyPair } from "./helpers/types";
 import { isBytesOfLength as hasLength } from "./internal/bytes";
+import { attachSecrets } from "./internal/secrets";
 import { randomBytes } from "./random";
 
 export type { MlKemEncapsulation, MlKemKeyPair } from "./helpers/types";
@@ -25,7 +26,8 @@ export type { MlKemEncapsulation, MlKemKeyPair } from "./helpers/types";
  *   Omit it in production so a fresh random seed is used.
  * @returns `publicKey` (1568 bytes), expanded `secretKey` (3168 bytes) and the 64-byte
  *   `seed` the pair derives from (the only secret-key format Go `crypto/mlkem` and Node import).
- *   `secretKey` and `seed` are secret: never log or serialize the whole result.
+ *   `secretKey` and `seed` are secret, non-enumerable and read-only: `JSON.stringify`,
+ *   `console.log` (Node), `Object.keys`, spread and `structuredClone` only see `publicKey`.
  * @throws {Error} Seed is not 64 bytes.
  */
 export function generateKeyPair(seed?: Uint8Array): MlKemKeyPair {
@@ -34,7 +36,7 @@ export function generateKeyPair(seed?: Uint8Array): MlKemKeyPair {
   }
   const usedSeed = seed?.slice() ?? randomBytes(ML_KEM_SEED_LENGTH);
   const { publicKey, secretKey } = ml_kem1024.keygen(usedSeed);
-  return { publicKey, secretKey, seed: usedSeed };
+  return attachSecrets({ publicKey }, { secretKey, seed: usedSeed });
 }
 
 /**

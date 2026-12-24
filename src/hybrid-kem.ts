@@ -38,6 +38,7 @@ import type {
 } from "./helpers/types";
 import { assert } from "./helpers/validators";
 import { isBytesOfLength, wipe } from "./internal/bytes";
+import { attachSecrets } from "./internal/secrets";
 import { randomBytes } from "./random";
 
 export type {
@@ -161,7 +162,8 @@ function resolveEphemeralSecretKey(opts?: Partial<HybridEncryptOpts>): {
  * @returns Public key (`mlKemPublicKey` 1568 bytes, `ecdhPublicKey` 97 bytes uncompressed),
  *   secret key (`mlKemSecretKey` 3168 bytes, `ecdhSecretKey` 48 bytes) and `mlKemSeed`
  *   (64 bytes, the only ML-KEM secret format Go `crypto/mlkem` and Node import).
- *   The result mixes public and secret material: never log or serialize it whole.
+ *   `secretKey` and `mlKemSeed` are non-enumerable and read-only: `JSON.stringify`,
+ *   `console.log` (Node), `Object.keys`, spread and `structuredClone` only see `publicKey`.
  * @throws {Error} `mlKemSeed` is not 64 bytes.
  */
 export function generateKeyPair(mlKemSeed?: Uint8Array): HybridKeyPair {
@@ -171,17 +173,21 @@ export function generateKeyPair(mlKemSeed?: Uint8Array): HybridKeyPair {
   const seed = mlKemSeed?.slice() ?? randomBytes(ML_KEM_SEED_LENGTH);
   const mlKem = ml_kem1024.keygen(seed);
   const ecdhSecretKey = p384.utils.randomSecretKey();
-  return {
-    mlKemSeed: seed,
-    publicKey: {
-      mlKemPublicKey: mlKem.publicKey,
-      ecdhPublicKey: p384.getPublicKey(ecdhSecretKey, false),
+  return attachSecrets(
+    {
+      publicKey: {
+        mlKemPublicKey: mlKem.publicKey,
+        ecdhPublicKey: p384.getPublicKey(ecdhSecretKey, false),
+      },
     },
-    secretKey: {
-      mlKemSecretKey: mlKem.secretKey,
-      ecdhSecretKey,
+    {
+      secretKey: {
+        mlKemSecretKey: mlKem.secretKey,
+        ecdhSecretKey,
+      },
+      mlKemSeed: seed,
     },
-  };
+  );
 }
 
 /**

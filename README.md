@@ -40,6 +40,7 @@ Subpath entry points: `encloom/<module>`. The package root **`encloom`** re-expo
   - [`encloom/ecdh`](#mod-encloom-ecdh)
   - [`encloom/ecies`](#mod-encloom-ecies)
   - [Post-quantum encryption: overview](#sec-pq)
+    - [Secret material in key pairs](#sec-pq-key-pairs)
   - [`encloom/ml-kem`](#mod-encloom-ml-kem)
   - [`encloom/hybrid-kem`](#mod-encloom-hybrid-kem)
   - [`encloom/hpke`](#mod-encloom-hpke)
@@ -545,8 +546,72 @@ ECIES on secp256k1 is broken by a large quantum computer ("harvest now, decrypt 
 - The HPKE KEM `MLKEM1024-P384` (`0x0051`) comes from IETF/IRTF **drafts** (`draft-ietf-hpke-pq`, `draft-irtf-cfrg-concrete-hybrid-kems`). encloom matches the published test vectors of `draft-ietf-hpke-pq-05`; a later draft or the final RFC could change the construction.
 - Test-only options (`HybridEncryptOpts`, `HpkeEncryptOpts`, `seed`, `msg`) make output deterministic. Use them for test vectors only, never in production.
 - Decryption errors are deliberately generic (`ERROR_HYBRID_KEM_DECRYPT`, `ERROR_HPKE_DECRYPT`). Return the same generic error to remote callers.
-- `generateKeyPair` returns secret material in the same object as the public key: `secretKey`, plus the 64-byte `seed` (`ml-kem`) or `mlKemSeed` (`hybrid-kem`), which alone rebuilds the ML-KEM secret key. Never log, `JSON.stringify` or send the whole result; publish only `publicKey`.
+- `generateKeyPair` returns secret material in the same object as the public key: `secretKey`, plus the 64-byte `seed` (`ml-kem`) or `mlKemSeed` (`hybrid-kem`), which alone rebuilds the ML-KEM secret key. These fields are **non-enumerable and read-only**, and the pair has a `toJSON` that returns only `publicKey`, so logging, `JSON.stringify` or spreading the whole result only exposes `publicKey`; see [Secret material in key pairs](#sec-pq-key-pairs). Still publish only `publicKey` explicitly.
 - Secret keys are `Uint8Array`s: store them like any other private key (KMS/HSM wrapping, encrypted at rest). Generating them in the browser is possible but usually the **server** owns the recipient key pair and the client only encrypts.
+
+<h4 id="sec-pq-key-pairs">Secret material in key pairs</h4>
+
+`generateKeyPair` in `encloom/ml-kem`, `encloom/hybrid-kem` and `encloom/hpke` returns one object with both halves. The secret fields are defined as **non-enumerable, read-only** own properties, the public field is read-only, and the pair implements `toJSON()` plus Node's `util.inspect.custom` so both return only the public half. The usual ways an object leaks by accident therefore only see `publicKey`:
+
+| Module | Visible (enumerable) | Hidden (non-enumerable) |
+|--------|----------------------|-------------------------|
+| `encloom/ml-kem` | `publicKey` | `secretKey`, `seed` |
+| `encloom/hybrid-kem` | `publicKey` | `secretKey`, `mlKemSeed` |
+| `encloom/hpke` | `publicKey` | `secretKey` |
+
+Hidden fields are skipped by `JSON.stringify` (via `toJSON`), `console.log` / `util.inspect` in Node.js (including `{ showHidden: true }`), `Object.keys` / `Object.entries`, object spread (`{ ...pair }`), `Object.assign` and `structuredClone` / `postMessage` / IndexedDB. Reading them by name or by destructuring works as before. Assigning to `pair.secretKey`, `pair.seed` or `pair.publicKey` throws a `TypeError`. The TypeScript types stay the same except for an optional `toJSON?()` on the key-pair interfaces.
+
+**Example: an accidental log or response only carries the public key**
+
+```ts
+import { generateKeyPair } from "encloom/hybrid-kem";
+
+const pair = generateKeyPair();
+
+console.log(pair);           // { publicKey: { mlKemPublicKey: …, ecdhPublicKey: … } }
+JSON.stringify(pair);        // '{"publicKey":{…}}' — no secretKey, no mlKemSeed
+pair.toJSON();               // { publicKey } only
+Object.keys(pair);           // ["publicKey"]
+res.json(pair);              // sends only publicKey
+
+const { publicKey, secretKey, mlKemSeed } = pair; // secrets still readable
+// pair.secretKey = other;   // TypeError: the field is read-only
+```
+
+**Example: persist or transfer the secret explicitly**
+
+Because spread, `structuredClone`, `postMessage` and IndexedDB drop hidden fields, a copy of the whole pair **loses the secret key**. Pick the secret fields by name when you store or move them:
+
+```ts
+import { generateKeyPair } from "encloom/ml-kem";
+import { bufferToBase64 } from "encloom/helpers/encoding";
+
+const pair = generateKeyPair();
+
+const copy = { ...pair };
+copy.secretKey;              // undefined: spread skips hidden fields
+
+// Store secrets on purpose, field by field (encrypt them at rest / wrap with a KMS):
+await vault.put("ml-kem/2026-12", {
+  seed: bufferToBase64(pair.seed),           // 64 bytes; Go `crypto/mlkem` / Node import this
+  secretKey: bufferToBase64(pair.secretKey), // 3168 bytes, optional if you keep the seed
+});
+
+// Publish only the public half:
+const published = { keyId: "2026-12", publicKey: bufferToBase64(pair.publicKey) };
+```
+
+**Example: HPKE key pair in a Web Worker**
+
+```ts
+import { generateKeyPair } from "encloom/hpke";
+
+const { publicKey, secretKey } = generateKeyPair();
+worker.postMessage({ publicKey, secretKey }); // explicit: both fields arrive
+// worker.postMessage(generateKeyPair());     // only publicKey would arrive
+```
+
+**Limits.** This is a guard against accidents, not access control. Anyone holding the object can read the secret by name, and `Object.getOwnPropertyNames`, `Reflect.ownKeys` and browser DevTools (when you expand the object) still list hidden fields. The bytes inside each `Uint8Array` stay mutable, so `pair.secretKey.fill(0)` still wipes them. Once you extract `pair.secretKey`, it is a plain `Uint8Array` (or, in `hybrid-kem`, a plain object): `JSON.stringify(pair.secretKey)` serializes every byte. Keep secret fields out of logs, error reports and responses.
 
 **Test vectors.** [`tests/vectors/hybrid-kem-v1.json`](https://github.com/alejandrorodrom/encloom/blob/main/tests/vectors/hybrid-kem-v1.json) (inputs, intermediates `ssKem` / `ssEcdh` / `salt` / `key`, and outputs; the intermediates are cross-checked against `node:crypto` and the Go standard library), [`tests/vectors/hpke-mlkem1024-p384.json`](https://github.com/alejandrorodrom/encloom/blob/main/tests/vectors/hpke-mlkem1024-p384.json) (copied from `draft-ietf-hpke-pq-05`, Appendix A.6) and [`tests/vectors/ml-kem-1024-acvp.json`](https://github.com/alejandrorodrom/encloom/blob/main/tests/vectors/ml-kem-1024-acvp.json) (a subset of the official NIST ACVP FIPS 203 vectors for ML-KEM-1024: `keyGen`, `encapsulation`, `decapsulation` including implicit rejection, and key checks). The files ship in the npm package under `tests/vectors/`. Run them in your backend to confirm interoperability before shipping.
 
@@ -560,7 +625,7 @@ ECIES on secp256k1 is broken by a large quantum computer ("harvest now, decrypt 
 
 | Function | Input | Output |
 |----------|-------|--------|
-| `generateKeyPair` | optional `seed` (64 bytes `d ‖ z`, tests only) | `{ publicKey (1568), secretKey (3168), seed (64) }` |
+| `generateKeyPair` | optional `seed` (64 bytes `d ‖ z`, tests only) | `{ publicKey (1568), secretKey (3168), seed (64) }`; `secretKey` and `seed` are [non-enumerable](#sec-pq-key-pairs) |
 | `encapsulate` | `publicKey (1568)`, optional `msg` (32 bytes, tests only) | `{ ciphertext (1568), sharedSecret (32) }` |
 | `decapsulate` | `ciphertext (1568)`, `secretKey (3168)` | `sharedSecret (32)` |
 
@@ -586,7 +651,7 @@ const same = decapsulate(ciphertext, bob.secretKey);
 
 | Function | Input | Output |
 |----------|-------|--------|
-| `generateKeyPair` | optional `mlKemSeed` (64 bytes, tests only) | `{ publicKey: HybridPublicKey, secretKey: HybridSecretKey, mlKemSeed (64) }` |
+| `generateKeyPair` | optional `mlKemSeed` (64 bytes, tests only) | `{ publicKey: HybridPublicKey, secretKey: HybridSecretKey, mlKemSeed (64) }`; `secretKey` and `mlKemSeed` are [non-enumerable](#sec-pq-key-pairs) |
 | `encrypt` / `encryptSync` | `recipient: HybridPublicKey`, `plaintext`, `context` (non-empty), optional test-only `Partial<HybridEncryptOpts>` | `HybridEncrypted` |
 | `decrypt` / `decryptSync` | `secret: HybridSecretKey`, `encrypted: HybridEncrypted`, `context` | plaintext |
 | `serialize` / `deserialize` | `HybridEncrypted` ↔ bytes | `version (0x01) ‖ mlKemCiphertext (1568) ‖ ephemeralPublicKey (97) ‖ iv (12) ‖ ciphertext` |
@@ -751,7 +816,7 @@ Validate your implementation against [`tests/vectors/hybrid-kem-v1.json`](https:
 
 | Function | Input | Output |
 |----------|-------|--------|
-| `generateKeyPair` | optional `seed` (32 bytes, tests only) | `{ publicKey (1665), secretKey (32) }` |
+| `generateKeyPair` | optional `seed` (32 bytes, tests only) | `{ publicKey (1665), secretKey (32) }`; `secretKey` is [non-enumerable](#sec-pq-key-pairs) |
 | `encrypt` / `encryptSync` | `recipientPublicKey (1665)`, `plaintext`, `context`, optional `aad`, optional test-only `Partial<HpkeEncryptOpts>` | `HpkeEncrypted` = `{ enc (1665), ciphertext (plaintext length + 16) }` |
 | `decrypt` / `decryptSync` | `recipientSecretKey (32)`, `{ enc, ciphertext }`, `context`, optional `aad` | plaintext |
 | `serialize` / `deserialize` | `HpkeEncrypted` ↔ bytes | `enc (1665) ‖ ciphertext`, the layout of Go `crypto/hpke` `Seal` / `Open` |

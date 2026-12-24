@@ -70,7 +70,11 @@ export interface AesGcmJsonWire {
   stream: string;
 }
 
-/** ML-KEM-1024 key pair (FIPS 203). */
+/**
+ * ML-KEM-1024 key pair (FIPS 203). As returned by `generateKeyPair`, `secretKey` and
+ * `seed` are non-enumerable and read-only, and `toJSON` returns only `publicKey`:
+ * serializing, inspecting or spreading the pair only keeps `publicKey`.
+ */
 export interface MlKemKeyPair {
   /** Encapsulation key, 1568 bytes. */
   publicKey: Uint8Array;
@@ -81,6 +85,8 @@ export interface MlKemKeyPair {
    * Go `crypto/mlkem` and Node `ml-kem-1024` import; treat it as secret material.
    */
   seed: Uint8Array;
+  /** Present on pairs from `generateKeyPair`: returns only `{ publicKey }`. */
+  toJSON?(): { publicKey: Uint8Array };
 }
 
 /** Result of ML-KEM-1024 encapsulation. */
@@ -107,6 +113,11 @@ export interface HybridSecretKey {
   ecdhSecretKey: Uint8Array;
 }
 
+/**
+ * Recipient key pair for `encloom/hybrid-kem`. As returned by `generateKeyPair`,
+ * `secretKey` and `mlKemSeed` are non-enumerable and read-only, and `toJSON` returns
+ * only `publicKey`: serializing, inspecting or spreading the pair only keeps `publicKey`.
+ */
 export interface HybridKeyPair {
   publicKey: HybridPublicKey;
   secretKey: HybridSecretKey;
@@ -115,6 +126,8 @@ export interface HybridKeyPair {
    * Interoperable with Go `crypto/mlkem` and Node `ml-kem-1024`; treat it as secret material.
    */
   mlKemSeed: Uint8Array;
+  /** Present on pairs from `generateKeyPair`: returns only `{ publicKey }`. */
+  toJSON?(): { publicKey: HybridPublicKey };
 }
 
 /** Output of `encloom/hybrid-kem` encryption. */
@@ -142,12 +155,18 @@ export interface HybridEncryptOpts {
   iv: Uint8Array;
 }
 
-/** Key pair for `encloom/hpke` (KEM `MLKEM1024-P384`). */
+/**
+ * Key pair for `encloom/hpke` (KEM `MLKEM1024-P384`). As returned by `generateKeyPair`,
+ * `secretKey` is non-enumerable and read-only, and `toJSON` returns only `publicKey`:
+ * serializing, inspecting or spreading the pair only keeps `publicKey`.
+ */
 export interface HpkeKeyPair {
   /** Hybrid encapsulation key, 1665 bytes. */
   publicKey: Uint8Array;
   /** Hybrid decapsulation key in 32-byte seed format. */
   secretKey: Uint8Array;
+  /** Present on pairs from `generateKeyPair`: returns only `{ publicKey }`. */
+  toJSON?(): { publicKey: Uint8Array };
 }
 
 /** Output of `encloom/hpke` encryption. */

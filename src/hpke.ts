@@ -28,6 +28,7 @@ import { concatBuffers, utf8ToBuffer } from "./helpers/encoding";
 import type { HpkeEncrypted, HpkeEncryptOpts, HpkeKeyPair } from "./helpers/types";
 import { assert } from "./helpers/validators";
 import { isBytesOfLength, wipe } from "./internal/bytes";
+import { attachSecrets } from "./internal/secrets";
 
 export type { HpkeEncrypted, HpkeEncryptOpts, HpkeKeyPair } from "./helpers/types";
 
@@ -131,7 +132,9 @@ function isWellFormed(encrypted: HpkeEncrypted): boolean {
  *
  * @param seed Optional 32-byte seed for deterministic key generation (the secret key
  *   is the seed itself). Omit it in production so a fresh random seed is used.
- * @returns `publicKey` (1665 bytes) and `secretKey` (32 bytes).
+ * @returns `publicKey` (1665 bytes) and `secretKey` (32 bytes). `secretKey` is
+ *   non-enumerable and read-only: `JSON.stringify`, `console.log` (Node), `Object.keys`,
+ *   spread and `structuredClone` only see `publicKey`.
  * @throws {Error} Seed is not 32 bytes.
  */
 export function generateKeyPair(seed?: Uint8Array): HpkeKeyPair {
@@ -139,7 +142,7 @@ export function generateKeyPair(seed?: Uint8Array): HpkeKeyPair {
     assert(isBytesOfLength(seed, HPKE_SECRET_KEY_LENGTH), ERROR_HPKE_SEED_LENGTH);
   }
   const { publicKey, secretKey } = ml_kem1024_p384.keygen(seed);
-  return { publicKey, secretKey };
+  return attachSecrets({ publicKey }, { secretKey });
 }
 
 /**

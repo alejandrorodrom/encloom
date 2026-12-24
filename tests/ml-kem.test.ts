@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { inspect } from "node:util";
 import { describe, expect, it } from "vitest";
 import {
   ERROR_ML_KEM_CIPHERTEXT_LENGTH,
@@ -67,11 +68,34 @@ describe("ml-kem", () => {
   it("exposes the 64-byte seed and regenerates the same pair from it", () => {
     const pair = generateKeyPair();
     expect(pair.seed.length).toBe(ML_KEM_SEED_LENGTH);
-    expect(generateKeyPair(pair.seed)).toEqual(pair);
+    const again = generateKeyPair(pair.seed);
+    expect(again.publicKey).toEqual(pair.publicKey);
+    expect(again.secretKey).toEqual(pair.secretKey);
+    expect(again.seed).toEqual(pair.seed);
     const fixed = seq(64, 0);
     const derived = generateKeyPair(fixed);
     expect(derived.seed).toEqual(fixed);
     expect(derived.seed).not.toBe(fixed);
+  });
+
+  it("keeps secretKey and seed out of JSON, inspect, keys, spread and structuredClone", () => {
+    const pair = generateKeyPair();
+    expect(Object.keys(pair)).toEqual(["publicKey"]);
+    expect(Object.keys(JSON.parse(JSON.stringify(pair)) as object)).toEqual(["publicKey"]);
+    expect(Object.keys(pair.toJSON?.() ?? {})).toEqual(["publicKey"]);
+    expect(inspect(pair)).not.toMatch(/secretKey|seed/);
+    expect(inspect(pair, { showHidden: true, depth: Infinity })).not.toMatch(
+      /secretKey|seed/,
+    );
+    expect(Object.keys({ ...pair })).toEqual(["publicKey"]);
+    expect(Object.keys(structuredClone(pair))).toEqual(["publicKey"]);
+    const { secretKey, seed } = pair;
+    expect(secretKey.length).toBe(ML_KEM_1024_SECRET_KEY_LENGTH);
+    expect(seed.length).toBe(ML_KEM_SEED_LENGTH);
+    expect(() => {
+      pair.secretKey = new Uint8Array(ML_KEM_1024_SECRET_KEY_LENGTH);
+    }).toThrow(TypeError);
+    expect(pair.secretKey).toBe(secretKey);
   });
 
   it("encapsulates and decapsulates the same shared secret", () => {
@@ -85,7 +109,8 @@ describe("ml-kem", () => {
   it("is deterministic with a fixed seed and message", () => {
     const a = generateKeyPair(seq(64, 0));
     const b = generateKeyPair(seq(64, 0));
-    expect(a).toEqual(b);
+    expect(a.publicKey).toEqual(b.publicKey);
+    expect(a.secretKey).toEqual(b.secretKey);
     const msg = seq(32, 0x80);
     expect(encapsulate(a.publicKey, msg)).toEqual(encapsulate(b.publicKey, msg));
   });

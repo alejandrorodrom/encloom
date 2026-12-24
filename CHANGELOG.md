@@ -5,6 +5,16 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.0] - 2026-12-24
+
+### Security
+
+- **Secret fields of PQ key pairs are non-enumerable and read-only.** `generateKeyPair` in `encloom/ml-kem` (`secretKey`, `seed`), `encloom/hybrid-kem` (`secretKey`, `mlKemSeed`) and `encloom/hpke` (`secretKey`) now defines the secret fields as non-enumerable, non-writable own properties, marks `publicKey` read-only, and adds `toJSON()` plus Node `util.inspect.custom` that both return only `{ publicKey }`. `JSON.stringify`, `console.log` / `util.inspect` (Node.js, including `showHidden`), `Object.keys`, object spread, `Object.assign` and `structuredClone` only see `publicKey`, so logging or returning the whole pair no longer leaks the secret key. Access by name and destructuring are unchanged. The key-pair interfaces gain an optional `toJSON?()`.
+
+### Changed
+
+- Code that copies a whole PQ key pair with spread, `Object.assign`, `structuredClone`, `postMessage` or IndexedDB now gets only `publicKey`; read `secretKey` / `seed` / `mlKemSeed` by name instead. Assigning to any field of a pair returned by `generateKeyPair` now throws `TypeError`. See the README section "Secret material in key pairs".
+
 ## [2.2.0] - 2026-12-23
 
 ### Added
