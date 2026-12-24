@@ -113,6 +113,26 @@ describe("hpke (MLKEM1024-P384, HKDF-SHA384, AES-256-GCM)", () => {
       expect(decryptSync(secretKey, deserialize(wire), context)).toEqual(message);
     });
 
+    it("accepts a Uint8Array view at a non-zero byteOffset", () => {
+      const wire = serialize(enc);
+      const backing = new Uint8Array(wire.length + 9);
+      backing.set(wire, 4);
+      const view = backing.subarray(4, 4 + wire.length);
+      expect(view.byteOffset).toBe(4);
+      expect(deserialize(view)).toEqual(enc);
+    });
+
+    it("treats trailing bytes as part of the ciphertext, so decryption fails", () => {
+      const wire = serialize(enc);
+      const padded = new Uint8Array(wire.length + 3);
+      padded.set(wire);
+      const back = deserialize(padded);
+      expect(back.ciphertext.length).toBe(enc.ciphertext.length + 3);
+      expect(() => decryptSync(secretKey, back, context)).toThrow(
+        ERROR_HPKE_DECRYPT,
+      );
+    });
+
     it("opens the draft vector in concatenated form", () => {
       const [first] = vector.encryptions;
       const wire = u8(vector.enc + first.ct);

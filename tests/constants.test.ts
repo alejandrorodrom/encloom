@@ -269,6 +269,9 @@ describe("constants (post-quantum: ML-KEM, P-384, hybrid-kem, HPKE)", () => {
     HPKE_ENCAPS_RANDOMNESS_LENGTH: 80,
     HPKE_KEY_LENGTH: 32,
     HPKE_NONCE_LENGTH: 12,
+    HYBRID_KEM_WIRE_VERSION: 0x01,
+    HYBRID_KEM_SERIALIZED_MIN_LENGTH: 1694,
+    HPKE_SERIALIZED_MIN_LENGTH: 1681,
     ERROR_ML_KEM_PUBLIC_KEY:
       "ML-KEM-1024: invalid public key (expected 1568 bytes)",
     ERROR_ML_KEM_SECRET_KEY:
@@ -284,6 +287,7 @@ describe("constants (post-quantum: ML-KEM, P-384, hybrid-kem, HPKE)", () => {
     ERROR_HYBRID_KEM_PLAINTEXT: "hybrid-kem: plaintext must be a Uint8Array",
     ERROR_HYBRID_KEM_IV_LENGTH: "hybrid-kem: iv must be 12 bytes",
     ERROR_HYBRID_KEM_DECRYPT: "hybrid-kem: decryption failed",
+    ERROR_HYBRID_KEM_ENCRYPTED: "hybrid-kem: invalid encrypted payload",
     ERROR_HPKE_PUBLIC_KEY:
       "hpke: invalid recipient public key (expected 1665 bytes)",
     ERROR_HPKE_SECRET_KEY:
@@ -293,6 +297,7 @@ describe("constants (post-quantum: ML-KEM, P-384, hybrid-kem, HPKE)", () => {
     ERROR_HPKE_ENCAPS_RANDOMNESS_LENGTH:
       "hpke: encapsulation randomness must be 80 bytes",
     ERROR_HPKE_DECRYPT: "hpke: decryption failed",
+    ERROR_HPKE_ENCRYPTED: "hpke: invalid encrypted payload",
   };
 
   for (const [name, value] of Object.entries(expected)) {

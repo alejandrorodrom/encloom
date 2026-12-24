@@ -155,10 +155,13 @@ function resolveEphemeralSecretKey(opts?: Partial<HybridEncryptOpts>): {
  * one ML-KEM-1024 pair and one P-384 pair.
  *
  * @param mlKemSeed Optional 64-byte ML-KEM seed (`d || z`) for deterministic ML-KEM keys.
- *   Omit it in production so a fresh random seed is used. The P-384 key is always random.
+ *   Omit it in production so a fresh random seed is used. It only fixes the ML-KEM half:
+ *   `ecdhSecretKey` is always freshly random, so the same seed yields a different
+ *   `ecdhPublicKey` on every call. Persist `ecdhSecretKey` to rebuild a full key pair.
  * @returns Public key (`mlKemPublicKey` 1568 bytes, `ecdhPublicKey` 97 bytes uncompressed),
  *   secret key (`mlKemSecretKey` 3168 bytes, `ecdhSecretKey` 48 bytes) and `mlKemSeed`
  *   (64 bytes, the only ML-KEM secret format Go `crypto/mlkem` and Node import).
+ *   The result mixes public and secret material: never log or serialize it whole.
  * @throws {Error} `mlKemSeed` is not 64 bytes.
  */
 export function generateKeyPair(mlKemSeed?: Uint8Array): HybridKeyPair {

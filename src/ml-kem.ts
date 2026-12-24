@@ -25,6 +25,7 @@ export type { MlKemEncapsulation, MlKemKeyPair } from "./helpers/types";
  *   Omit it in production so a fresh random seed is used.
  * @returns `publicKey` (1568 bytes), expanded `secretKey` (3168 bytes) and the 64-byte
  *   `seed` the pair derives from (the only secret-key format Go `crypto/mlkem` and Node import).
+ *   `secretKey` and `seed` are secret: never log or serialize the whole result.
  * @throws {Error} Seed is not 64 bytes.
  */
 export function generateKeyPair(seed?: Uint8Array): MlKemKeyPair {
