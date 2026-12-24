@@ -370,7 +370,9 @@
   "files": [
     "dist",
     "README.md",
-    "LICENSE"
+    "CHANGELOG.md",
+    "LICENSE",
+    "tests/vectors"
   ],
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -388,7 +390,7 @@
     "@noble/ciphers": "^2.4.0",
     "@noble/curves": "^2.5.2",
     "@noble/hashes": "^2.5.1",
-    "@noble/post-quantum": "^0.8.1",
+    "@noble/post-quantum": "~0.8.1",
     "@noble/secp256k1": "^3.2.0"
   },
   "overrides": {

@@ -35,8 +35,17 @@ jobs:
           registry-url: "https://registry.npmjs.org"
           cache: npm
 
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: tests/interop/go/go.mod
+          cache: false
+
       - name: Install dependencies
         run: npm ci
+
+      - name: Build
+        run: npm run build --if-present
 
       - name: Lint
         run: npm run lint
@@ -49,9 +58,6 @@ jobs:
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           file: coverage/lcov.info
-
-      - name: Build
-        run: npm run build --if-present
 
       - name: Publish to npm
         if: ${{ !inputs.dry_run }}

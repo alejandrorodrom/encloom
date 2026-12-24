@@ -24,15 +24,18 @@ jobs:
           node-version: "20"
           cache: npm
 
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: tests/interop/go/go.mod
+          cache: false
+
       - run: npm ci
+
+      - name: Build
+        run: npm run build
 
       - name: Lint
         run: npm run lint
 
       - name: Unit tests
         run: npm run test:coverage
-
-      - run: npm run build
-
-      - name: Post-quantum bundle isolation
-        run: npx vitest run tests/pq-bundle.test.ts

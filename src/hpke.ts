@@ -7,6 +7,7 @@ import {
   EMPTY_BUFFER,
   ERROR_HPKE_DECRYPT,
   ERROR_HPKE_ENCAPS_RANDOMNESS_LENGTH,
+  ERROR_HPKE_ENCRYPTED,
   ERROR_HPKE_INPUT,
   ERROR_HPKE_PUBLIC_KEY,
   ERROR_HPKE_SECRET_KEY,
@@ -21,6 +22,7 @@ import {
   HPKE_NONCE_LENGTH,
   HPKE_PUBLIC_KEY_LENGTH,
   HPKE_SECRET_KEY_LENGTH,
+  HPKE_SERIALIZED_MIN_LENGTH,
 } from "./constants";
 import { concatBuffers, utf8ToBuffer } from "./helpers/encoding";
 import type { HpkeEncrypted, HpkeEncryptOpts, HpkeKeyPair } from "./helpers/types";
@@ -103,14 +105,21 @@ function keySchedule(
   }
 }
 
-function assertInputs(...values: (Uint8Array | undefined)[]): void {
-  for (const value of values) {
-    assert(value === undefined || value instanceof Uint8Array, ERROR_HPKE_INPUT);
+function isObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object";
+}
+
+/** `required` values must be byte arrays; `aad` may additionally be `undefined`. */
+function assertInputs(required: unknown[], aad: unknown): void {
+  for (const value of required) {
+    assert(value instanceof Uint8Array, ERROR_HPKE_INPUT);
   }
+  assert(aad === undefined || aad instanceof Uint8Array, ERROR_HPKE_INPUT);
 }
 
 function isWellFormed(encrypted: HpkeEncrypted): boolean {
   return (
+    isObject(encrypted) &&
     isBytesOfLength(encrypted.enc, HPKE_ENC_LENGTH) &&
     encrypted.ciphertext instanceof Uint8Array &&
     encrypted.ciphertext.length >= AES_GCM_TAG_LENGTH
@@ -158,7 +167,7 @@ export function encryptSync(
     isBytesOfLength(recipientPublicKey, HPKE_PUBLIC_KEY_LENGTH),
     ERROR_HPKE_PUBLIC_KEY,
   );
-  assertInputs(plaintext, context, aad);
+  assertInputs([plaintext, context], aad);
   const randomness = opts?.encapsRandomness;
   if (randomness !== undefined) {
     assert(
@@ -174,11 +183,13 @@ export function encryptSync(
       recipientPublicKey,
       randomness,
     ));
-  } catch {
-    throw new Error(ERROR_HPKE_PUBLIC_KEY);
+  } catch (cause) {
+    throw new Error(ERROR_HPKE_PUBLIC_KEY, { cause });
   }
-  const { key, baseNonce } = keySchedule(sharedSecret, context);
+  let key: Uint8Array | undefined;
+  let baseNonce: Uint8Array | undefined;
   try {
+    ({ key, baseNonce } = keySchedule(sharedSecret, context));
     const ciphertext = gcm(key, baseNonce, aad ?? EMPTY_BUFFER).encrypt(plaintext);
     return { enc, ciphertext };
   } finally {
@@ -222,7 +233,7 @@ export function decryptSync(
     isBytesOfLength(recipientSecretKey, HPKE_SECRET_KEY_LENGTH),
     ERROR_HPKE_SECRET_KEY,
   );
-  assertInputs(context, aad);
+  assertInputs([context], aad);
   assert(isWellFormed(encrypted), ERROR_HPKE_DECRYPT);
 
   let sharedSecret: Uint8Array | undefined;
@@ -249,4 +260,38 @@ export async function decrypt(
   aad?: Uint8Array,
 ): Promise<Uint8Array> {
   return decryptSync(recipientSecretKey, encrypted, context, aad);
+}
+
+/**
+ * Encodes a payload as `enc (1665) ‖ ciphertext`, the single-shot layout used by
+ * Go `crypto/hpke` (`Seal` / `Open`) and most HPKE libraries. It carries no version or
+ * suite id: if you persist it, store an algorithm field next to it (KEM `0x0051` is a draft).
+ *
+ * @param encrypted Payload from {@link encryptSync} / {@link encrypt}.
+ * @returns Serialized bytes (at least 1681).
+ * @throws {Error} `ERROR_HPKE_ENCRYPTED` when `encrypted` is malformed.
+ */
+export function serialize(encrypted: HpkeEncrypted): Uint8Array {
+  assert(isWellFormed(encrypted), ERROR_HPKE_ENCRYPTED);
+  return concatBuffers(encrypted.enc, encrypted.ciphertext);
+}
+
+/**
+ * Decodes bytes produced by {@link serialize} or by another HPKE implementation
+ * that concatenates `enc ‖ ciphertext`.
+ *
+ * @param bytes Serialized payload.
+ * @returns Payload with copied fields.
+ * @throws {Error} `ERROR_HPKE_DECRYPT` (the same generic error as decryption) for a
+ *   non-byte input or a short buffer.
+ */
+export function deserialize(bytes: Uint8Array): HpkeEncrypted {
+  assert(
+    bytes instanceof Uint8Array && bytes.length >= HPKE_SERIALIZED_MIN_LENGTH,
+    ERROR_HPKE_DECRYPT,
+  );
+  return {
+    enc: bytes.slice(0, HPKE_ENC_LENGTH),
+    ciphertext: bytes.slice(HPKE_ENC_LENGTH),
+  };
 }

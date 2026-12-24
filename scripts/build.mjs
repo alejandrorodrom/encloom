@@ -1,6 +1,13 @@
 import * as esbuild from "esbuild";
 import { execFileSync } from "node:child_process";
-import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import {
+  copyFile,
+  mkdir,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -58,6 +65,17 @@ function rewriteRelativeModuleSpecifiersInDts(content) {
   );
 }
 
+/**
+ * `helpers.d.ts` is flattened from `src/helpers/index.d.ts` into `dist/`, so its
+ * sibling re-exports (`./encoding.js`) must point into `dist/helpers/`.
+ */
+function retargetHelpersIndexSpecifiers(content) {
+  return content.replace(
+    /(\bfrom\s+["'])\.\/([^"'./][^"']*)(["'])/g,
+    (_m, pre, spec, post) => `${pre}./helpers/${spec}${post}`,
+  );
+}
+
 async function bundleAll() {
   for (const [name, relEntry] of Object.entries(ENTRIES)) {
     const entry = join(root, relEntry);
@@ -97,13 +115,31 @@ async function emitAndFlattenTypes() {
     const to = join(root, "dist", distDtsFromEntryKey(key));
     await mkdir(dirname(to), { recursive: true });
     const raw = await readFile(from, "utf8");
-    await writeFile(to, rewriteRelativeModuleSpecifiersInDts(raw), "utf8");
+    let text = rewriteRelativeModuleSpecifiersInDts(raw);
+    if (key === "helpers") text = retargetHelpersIndexSpecifiers(text);
+    await writeFile(to, text, "utf8");
     const mapFrom = `${from}.map`;
     try {
       await copyFile(mapFrom, `${to}.map`);
     } catch {
       // declarationMap optional if a file has no map
     }
+  }
+}
+
+/** Declarations of `src/internal/*` referenced by public `.d.ts` (e.g. `sha2.d.ts`). */
+async function copyInternalTypes() {
+  const fromDir = join(root, "dist-types", "internal");
+  const toDir = join(root, "dist", "internal");
+  await mkdir(toDir, { recursive: true });
+  for (const file of await readdir(fromDir)) {
+    if (!file.endsWith(".d.ts")) continue;
+    const raw = await readFile(join(fromDir, file), "utf8");
+    await writeFile(
+      join(toDir, file),
+      rewriteRelativeModuleSpecifiersInDts(raw),
+      "utf8",
+    );
   }
 }
 
@@ -135,5 +171,6 @@ await mkdir(join(root, "dist"), { recursive: true });
 
 await bundleAll();
 await emitAndFlattenTypes();
+await copyInternalTypes();
 await duplicateDtsToDmts();
 await rm(join(root, "dist-types"), { recursive: true, force: true });

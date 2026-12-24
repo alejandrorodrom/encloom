@@ -5,25 +5,30 @@ import { sha384 } from "@noble/hashes/sha2.js";
 import { ml_kem1024 } from "@noble/post-quantum/ml-kem.js";
 import {
   AES_GCM_TAG_LENGTH,
-  EMPTY_BUFFER,
   ERROR_BAD_EPHEM_PRIVATE_KEY,
   ERROR_HYBRID_KEM_CONTEXT,
   ERROR_HYBRID_KEM_DECRYPT,
+  ERROR_HYBRID_KEM_ENCRYPTED,
   ERROR_HYBRID_KEM_IV_LENGTH,
   ERROR_HYBRID_KEM_PLAINTEXT,
   ERROR_HYBRID_KEM_PUBLIC_KEY,
   ERROR_HYBRID_KEM_SECRET_KEY,
   ERROR_ML_KEM_ENCAPS_MSG_LENGTH,
+  ERROR_ML_KEM_SEED_LENGTH,
   HYBRID_KEM_IV_LENGTH,
   HYBRID_KEM_KEY_LENGTH,
+  HYBRID_KEM_SERIALIZED_MIN_LENGTH,
+  HYBRID_KEM_SUITE,
+  HYBRID_KEM_WIRE_VERSION,
   ML_KEM_1024_CIPHERTEXT_LENGTH,
   ML_KEM_1024_PUBLIC_KEY_LENGTH,
   ML_KEM_1024_SECRET_KEY_LENGTH,
   ML_KEM_ENCAPS_MSG_LENGTH,
+  ML_KEM_SEED_LENGTH,
   P384_PUBLIC_KEY_UNCOMPRESSED_LENGTH,
   P384_SECRET_KEY_LENGTH,
 } from "./constants";
-import { concatBuffers } from "./helpers/encoding";
+import { concatBuffers, utf8ToBuffer } from "./helpers/encoding";
 import type {
   HybridEncrypted,
   HybridEncryptOpts,
@@ -45,6 +50,13 @@ export type {
 
 const UNCOMPRESSED_POINT_PREFIX = 0x04;
 
+/** HKDF salt: domain-separates this suite's KDF from any other use of the same IKM/info. */
+const HKDF_SALT = /* @__PURE__ */ utf8ToBuffer(HYBRID_KEM_SUITE);
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object";
+}
+
 function isUncompressedP384Point(value: unknown): value is Uint8Array {
   return (
     isBytesOfLength(value, P384_PUBLIC_KEY_UNCOMPRESSED_LENGTH) &&
@@ -62,7 +74,8 @@ function isP384SecretKey(value: unknown): value is Uint8Array {
 
 function assertPublicKey(recipient: HybridPublicKey): void {
   assert(
-    isBytesOfLength(recipient.mlKemPublicKey, ML_KEM_1024_PUBLIC_KEY_LENGTH) &&
+    isObject(recipient) &&
+      isBytesOfLength(recipient.mlKemPublicKey, ML_KEM_1024_PUBLIC_KEY_LENGTH) &&
       isUncompressedP384Point(recipient.ecdhPublicKey),
     ERROR_HYBRID_KEM_PUBLIC_KEY,
   );
@@ -70,7 +83,8 @@ function assertPublicKey(recipient: HybridPublicKey): void {
 
 function assertSecretKey(secret: HybridSecretKey): void {
   assert(
-    isBytesOfLength(secret.mlKemSecretKey, ML_KEM_1024_SECRET_KEY_LENGTH) &&
+    isObject(secret) &&
+      isBytesOfLength(secret.mlKemSecretKey, ML_KEM_1024_SECRET_KEY_LENGTH) &&
       isP384SecretKey(secret.ecdhSecretKey),
     ERROR_HYBRID_KEM_SECRET_KEY,
   );
@@ -85,7 +99,8 @@ function assertContext(context: Uint8Array): void {
 
 function isWellFormed(encrypted: HybridEncrypted): boolean {
   return (
-    isBytesOfLength(encrypted.mlKemCipherText, ML_KEM_1024_CIPHERTEXT_LENGTH) &&
+    isObject(encrypted) &&
+    isBytesOfLength(encrypted.mlKemCiphertext, ML_KEM_1024_CIPHERTEXT_LENGTH) &&
     isUncompressedP384Point(encrypted.ephemeralPublicKey) &&
     isBytesOfLength(encrypted.iv, HYBRID_KEM_IV_LENGTH) &&
     encrypted.ciphertext instanceof Uint8Array &&
@@ -104,13 +119,20 @@ function ecdhX(secretKey: Uint8Array, publicKey: Uint8Array): Uint8Array {
 function deriveKey(
   ssKem: Uint8Array,
   ssEcdh: Uint8Array,
-  mlKemCipherText: Uint8Array,
+  mlKemCiphertext: Uint8Array,
   ephemeralPublicKey: Uint8Array,
+  recipientEcdhPublicKey: Uint8Array,
   context: Uint8Array,
 ): Uint8Array {
-  const ikm = concatBuffers(ssKem, ssEcdh, mlKemCipherText, ephemeralPublicKey);
+  const ikm = concatBuffers(
+    ssKem,
+    ssEcdh,
+    mlKemCiphertext,
+    ephemeralPublicKey,
+    recipientEcdhPublicKey,
+  );
   try {
-    return hkdf(sha384, ikm, EMPTY_BUFFER, context, HYBRID_KEM_KEY_LENGTH);
+    return hkdf(sha384, ikm, HKDF_SALT, context, HYBRID_KEM_KEY_LENGTH);
   } finally {
     wipe(ikm);
   }
@@ -132,13 +154,22 @@ function resolveEphemeralSecretKey(opts?: Partial<HybridEncryptOpts>): {
  * Generates a recipient key pair for suite `MLKEM1024-P384-HKDFSHA384-A256GCM`:
  * one ML-KEM-1024 pair and one P-384 pair.
  *
- * @returns Public key (`mlKemPublicKey` 1568 bytes, `ecdhPublicKey` 97 bytes uncompressed)
- *   and secret key (`mlKemSecretKey` 3168 bytes, `ecdhSecretKey` 48 bytes).
+ * @param mlKemSeed Optional 64-byte ML-KEM seed (`d || z`) for deterministic ML-KEM keys.
+ *   Omit it in production so a fresh random seed is used. The P-384 key is always random.
+ * @returns Public key (`mlKemPublicKey` 1568 bytes, `ecdhPublicKey` 97 bytes uncompressed),
+ *   secret key (`mlKemSecretKey` 3168 bytes, `ecdhSecretKey` 48 bytes) and `mlKemSeed`
+ *   (64 bytes, the only ML-KEM secret format Go `crypto/mlkem` and Node import).
+ * @throws {Error} `mlKemSeed` is not 64 bytes.
  */
-export function generateKeyPair(): HybridKeyPair {
-  const mlKem = ml_kem1024.keygen();
+export function generateKeyPair(mlKemSeed?: Uint8Array): HybridKeyPair {
+  if (mlKemSeed !== undefined) {
+    assert(isBytesOfLength(mlKemSeed, ML_KEM_SEED_LENGTH), ERROR_ML_KEM_SEED_LENGTH);
+  }
+  const seed = mlKemSeed?.slice() ?? randomBytes(ML_KEM_SEED_LENGTH);
+  const mlKem = ml_kem1024.keygen(seed);
   const ecdhSecretKey = p384.utils.randomSecretKey();
   return {
+    mlKemSeed: seed,
     publicKey: {
       mlKemPublicKey: mlKem.publicKey,
       ecdhPublicKey: p384.getPublicKey(ecdhSecretKey, false),
@@ -157,10 +188,12 @@ export function generateKeyPair(): HybridKeyPair {
  * @param recipient Recipient public keys.
  * @param plaintext Bytes to encrypt (may be empty).
  * @param context Non-empty, application-chosen bytes; used as HKDF `info` and as GCM AAD.
- *   The decrypting side must pass the same bytes.
+ *   The decrypting side must pass the same bytes. Include protocol, version and `keyId`
+ *   so ciphertexts cannot be replayed across contexts. The suite name is already bound as
+ *   the HKDF salt and the recipient's ECDH public key is bound in the HKDF input.
  * @param opts Test-only overrides (`ephemeralSecretKey`, `encapsMsg`, `iv`). Fixing them
  *   makes the output deterministic — use only for test vectors, never in production.
- * @returns `mlKemCipherText` (1568), `ephemeralPublicKey` (97), `iv` (12) and
+ * @returns `mlKemCiphertext` (1568), `ephemeralPublicKey` (97), `iv` (12) and
  *   `ciphertext` (plaintext length + 16-byte tag).
  * @throws {Error} Invalid recipient key, empty `context`, or invalid test overrides.
  */
@@ -193,17 +226,24 @@ export function encryptSync(
   try {
     const ephemeralPublicKey = p384.getPublicKey(ephemeral.secretKey, false);
     ssEcdh = ecdhX(ephemeral.secretKey, recipient.ecdhPublicKey);
-    let mlKemCipherText: Uint8Array;
+    let mlKemCiphertext: Uint8Array;
     try {
       const encapsulation = ml_kem1024.encapsulate(recipient.mlKemPublicKey, encapsMsg);
-      mlKemCipherText = encapsulation.cipherText;
+      mlKemCiphertext = encapsulation.cipherText;
       ssKem = encapsulation.sharedSecret;
-    } catch {
-      throw new Error(ERROR_HYBRID_KEM_PUBLIC_KEY);
+    } catch (cause) {
+      throw new Error(ERROR_HYBRID_KEM_PUBLIC_KEY, { cause });
     }
-    key = deriveKey(ssKem, ssEcdh, mlKemCipherText, ephemeralPublicKey, context);
+    key = deriveKey(
+      ssKem,
+      ssEcdh,
+      mlKemCiphertext,
+      ephemeralPublicKey,
+      recipient.ecdhPublicKey,
+      context,
+    );
     const ciphertext = gcm(key, iv, context).encrypt(plaintext);
-    return { mlKemCipherText, ephemeralPublicKey, iv, ciphertext };
+    return { mlKemCiphertext, ephemeralPublicKey, iv, ciphertext };
   } finally {
     wipe(ssEcdh, ssKem, key, ephemeral.owned ? ephemeral.secretKey : undefined);
   }
@@ -246,18 +286,29 @@ export function decryptSync(
   let ssEcdh: Uint8Array | undefined;
   let ssKem: Uint8Array | undefined;
   let key: Uint8Array | undefined;
+  let corruptKeyError: Error | undefined;
   try {
+    const ecdhPublicKey = p384.getPublicKey(secret.ecdhSecretKey, false);
     ssEcdh = ecdhX(secret.ecdhSecretKey, encrypted.ephemeralPublicKey);
-    ssKem = ml_kem1024.decapsulate(encrypted.mlKemCipherText, secret.mlKemSecretKey);
+    try {
+      ssKem = ml_kem1024.decapsulate(encrypted.mlKemCiphertext, secret.mlKemSecretKey);
+    } catch (cause) {
+      // Ciphertext length is already validated, so a throw here means the local
+      // decapsulation key is corrupt (FIPS 203 H(ek) check), not a bad payload.
+      corruptKeyError = new Error(ERROR_HYBRID_KEM_SECRET_KEY, { cause });
+      throw corruptKeyError;
+    }
     key = deriveKey(
       ssKem,
       ssEcdh,
-      encrypted.mlKemCipherText,
+      encrypted.mlKemCiphertext,
       encrypted.ephemeralPublicKey,
+      ecdhPublicKey,
       context,
     );
     return gcm(key, encrypted.iv, context).decrypt(encrypted.ciphertext);
   } catch {
+    if (corruptKeyError !== undefined) throw corruptKeyError;
     throw new Error(ERROR_HYBRID_KEM_DECRYPT);
   } finally {
     wipe(ssEcdh, ssKem, key);
@@ -273,4 +324,51 @@ export async function decrypt(
   context: Uint8Array,
 ): Promise<Uint8Array> {
   return decryptSync(secret, encrypted, context);
+}
+
+/**
+ * Encodes a payload as `version (0x01) ‖ mlKemCiphertext (1568) ‖ ephemeralPublicKey (97)
+ * ‖ iv (12) ‖ ciphertext`. Every field but `ciphertext` has a fixed length, so no length
+ * prefixes are needed. Optional: any other transport of the four fields works as well.
+ *
+ * @param encrypted Payload from {@link encryptSync} / {@link encrypt}.
+ * @returns Serialized bytes (at least 1694).
+ * @throws {Error} `ERROR_HYBRID_KEM_ENCRYPTED` when `encrypted` is malformed.
+ */
+export function serialize(encrypted: HybridEncrypted): Uint8Array {
+  assert(isWellFormed(encrypted), ERROR_HYBRID_KEM_ENCRYPTED);
+  return concatBuffers(
+    new Uint8Array([HYBRID_KEM_WIRE_VERSION]),
+    encrypted.mlKemCiphertext,
+    encrypted.ephemeralPublicKey,
+    encrypted.iv,
+    encrypted.ciphertext,
+  );
+}
+
+/**
+ * Decodes bytes produced by {@link serialize}. Field contents (curve point, tag) are
+ * checked later by {@link decryptSync}.
+ *
+ * @param bytes Serialized payload.
+ * @returns Payload with copied fields.
+ * @throws {Error} `ERROR_HYBRID_KEM_DECRYPT` (the same generic error as decryption) for
+ *   a non-byte input, a short buffer or an unknown version.
+ */
+export function deserialize(bytes: Uint8Array): HybridEncrypted {
+  assert(
+    bytes instanceof Uint8Array &&
+      bytes.length >= HYBRID_KEM_SERIALIZED_MIN_LENGTH &&
+      bytes[0] === HYBRID_KEM_WIRE_VERSION,
+    ERROR_HYBRID_KEM_DECRYPT,
+  );
+  const ephemeralStart = 1 + ML_KEM_1024_CIPHERTEXT_LENGTH;
+  const ivStart = ephemeralStart + P384_PUBLIC_KEY_UNCOMPRESSED_LENGTH;
+  const ciphertextStart = ivStart + HYBRID_KEM_IV_LENGTH;
+  return {
+    mlKemCiphertext: bytes.slice(1, ephemeralStart),
+    ephemeralPublicKey: bytes.slice(ephemeralStart, ivStart),
+    iv: bytes.slice(ivStart, ciphertextStart),
+    ciphertext: bytes.slice(ciphertextStart),
+  };
 }

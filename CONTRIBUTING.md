@@ -24,7 +24,7 @@ Requirements: Node.js `>= 20.19.0`.
 | `npm run lint` | ESLint |
 | `npm run lint:fix` | ESLint with auto-fix |
 
-CI runs `npm run build`, lint, and tests as required checks.
+CI runs `npm run build`, lint, and tests as required checks. `npm test` expects a fresh `dist/` (the bundle-isolation tests read it), so run `npm run build` first.
 
 ## Pull requests
 

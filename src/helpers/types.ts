@@ -76,12 +76,17 @@ export interface MlKemKeyPair {
   publicKey: Uint8Array;
   /** Expanded decapsulation key, 3168 bytes. */
   secretKey: Uint8Array;
+  /**
+   * 64-byte seed (`d || z`) the pair was derived from. This is the only format
+   * Go `crypto/mlkem` and Node `ml-kem-1024` import; treat it as secret material.
+   */
+  seed: Uint8Array;
 }
 
 /** Result of ML-KEM-1024 encapsulation. */
 export interface MlKemEncapsulation {
   /** Ciphertext to send to the key owner, 1568 bytes. */
-  cipherText: Uint8Array;
+  ciphertext: Uint8Array;
   /** Shared secret, 32 bytes. Keep it local. */
   sharedSecret: Uint8Array;
 }
@@ -105,12 +110,17 @@ export interface HybridSecretKey {
 export interface HybridKeyPair {
   publicKey: HybridPublicKey;
   secretKey: HybridSecretKey;
+  /**
+   * 64-byte ML-KEM-1024 seed (`d || z`) the `mlKemSecretKey` was expanded from.
+   * Interoperable with Go `crypto/mlkem` and Node `ml-kem-1024`; treat it as secret material.
+   */
+  mlKemSeed: Uint8Array;
 }
 
 /** Output of `encloom/hybrid-kem` encryption. */
 export interface HybridEncrypted {
   /** ML-KEM-1024 ciphertext, 1568 bytes. */
-  mlKemCipherText: Uint8Array;
+  mlKemCiphertext: Uint8Array;
   /** Ephemeral uncompressed P-384 point, 97 bytes. */
   ephemeralPublicKey: Uint8Array;
   /** AES-256-GCM nonce, 12 bytes. */

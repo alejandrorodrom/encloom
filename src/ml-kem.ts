@@ -14,6 +14,7 @@ import {
 import { assert } from "./helpers/validators";
 import type { MlKemEncapsulation, MlKemKeyPair } from "./helpers/types";
 import { isBytesOfLength as hasLength } from "./internal/bytes";
+import { randomBytes } from "./random";
 
 export type { MlKemEncapsulation, MlKemKeyPair } from "./helpers/types";
 
@@ -22,15 +23,17 @@ export type { MlKemEncapsulation, MlKemKeyPair } from "./helpers/types";
  *
  * @param seed Optional 64-byte seed (`d || z`) for deterministic key generation.
  *   Omit it in production so a fresh random seed is used.
- * @returns `publicKey` (1568 bytes) and expanded `secretKey` (3168 bytes).
+ * @returns `publicKey` (1568 bytes), expanded `secretKey` (3168 bytes) and the 64-byte
+ *   `seed` the pair derives from (the only secret-key format Go `crypto/mlkem` and Node import).
  * @throws {Error} Seed is not 64 bytes.
  */
 export function generateKeyPair(seed?: Uint8Array): MlKemKeyPair {
   if (seed !== undefined) {
     assert(hasLength(seed, ML_KEM_SEED_LENGTH), ERROR_ML_KEM_SEED_LENGTH);
   }
-  const { publicKey, secretKey } = ml_kem1024.keygen(seed);
-  return { publicKey, secretKey };
+  const usedSeed = seed?.slice() ?? randomBytes(ML_KEM_SEED_LENGTH);
+  const { publicKey, secretKey } = ml_kem1024.keygen(usedSeed);
+  return { publicKey, secretKey, seed: usedSeed };
 }
 
 /**
@@ -40,7 +43,7 @@ export function generateKeyPair(seed?: Uint8Array): MlKemKeyPair {
  * @param publicKey Recipient encapsulation key (1568 bytes).
  * @param msg Test-only 32-byte randomness `m`. Fixing it makes the result
  *   deterministic — use only for test vectors, never in production.
- * @returns `cipherText` (1568 bytes, send it to the key owner) and
+ * @returns `ciphertext` (1568 bytes, send it to the key owner) and
  *   `sharedSecret` (32 bytes, keep it local).
  * @throws {Error} Invalid public key or `msg` length.
  */
@@ -57,9 +60,9 @@ export function encapsulate(
   }
   try {
     const { cipherText, sharedSecret } = ml_kem1024.encapsulate(publicKey, msg);
-    return { cipherText, sharedSecret };
-  } catch {
-    throw new Error(ERROR_ML_KEM_PUBLIC_KEY);
+    return { ciphertext: cipherText, sharedSecret };
+  } catch (cause) {
+    throw new Error(ERROR_ML_KEM_PUBLIC_KEY, { cause });
   }
 }
 
@@ -70,17 +73,21 @@ export function encapsulate(
  * it returns a different (unrelated) secret. Authenticate whatever you derive from
  * it (e.g. with AES-GCM) to detect tampering.
  *
- * @param cipherText Ciphertext from {@link encapsulate} (1568 bytes).
+ * Per FIPS 203 only the embedded hash `H(ek)` of the decapsulation key is checked, so a
+ * secret key corrupted elsewhere is not detected here and yields an unrelated secret;
+ * authenticate the derived key to catch it.
+ *
+ * @param ciphertext Ciphertext from {@link encapsulate} (1568 bytes).
  * @param secretKey Expanded decapsulation key (3168 bytes).
  * @returns Shared secret (32 bytes).
  * @throws {Error} Invalid ciphertext length or secret key.
  */
 export function decapsulate(
-  cipherText: Uint8Array,
+  ciphertext: Uint8Array,
   secretKey: Uint8Array,
 ): Uint8Array {
   assert(
-    hasLength(cipherText, ML_KEM_1024_CIPHERTEXT_LENGTH),
+    hasLength(ciphertext, ML_KEM_1024_CIPHERTEXT_LENGTH),
     ERROR_ML_KEM_CIPHERTEXT_LENGTH,
   );
   assert(
@@ -88,8 +95,8 @@ export function decapsulate(
     ERROR_ML_KEM_SECRET_KEY,
   );
   try {
-    return ml_kem1024.decapsulate(cipherText, secretKey);
-  } catch {
-    throw new Error(ERROR_ML_KEM_SECRET_KEY);
+    return ml_kem1024.decapsulate(ciphertext, secretKey);
+  } catch (cause) {
+    throw new Error(ERROR_ML_KEM_SECRET_KEY, { cause });
   }
 }

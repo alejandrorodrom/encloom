@@ -63,13 +63,13 @@ export const MAX_MSG_LENGTH = LENGTH_32;
 
 export const EMPTY_BUFFER = new Uint8Array(LENGTH_0);
 
-export const EC_GROUP_ORDER = new Uint8Array(
-  hexToBytes(
+export const EC_GROUP_ORDER = /* @__PURE__ */ new Uint8Array(
+  /* @__PURE__ */ hexToBytes(
     "fffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141"
   )
 );
 
-export const ZERO32 = new Uint8Array(LENGTH_32).fill(LENGTH_0);
+export const ZERO32 = /* @__PURE__ */ new Uint8Array(LENGTH_32).fill(LENGTH_0);
 
 export const ML_KEM_1024_PUBLIC_KEY_LENGTH = 1568;
 export const ML_KEM_1024_SECRET_KEY_LENGTH = 3168;
@@ -85,6 +85,9 @@ export const P384_SHARED_SECRET_LENGTH = 48;
 export const HYBRID_KEM_SUITE = "MLKEM1024-P384-HKDFSHA384-A256GCM";
 export const HYBRID_KEM_KEY_LENGTH = LENGTH_32;
 export const HYBRID_KEM_IV_LENGTH = LENGTH_12;
+export const HYBRID_KEM_WIRE_VERSION = 0x01;
+/** `version (1) ‖ mlKemCiphertext (1568) ‖ ephemeralPublicKey (97) ‖ iv (12) ‖ ciphertext (≥ 16)`. */
+export const HYBRID_KEM_SERIALIZED_MIN_LENGTH = 1694;
 
 export const HPKE_MODE_BASE = 0x00;
 export const HPKE_KEM_MLKEM1024_P384 = 0x0051;
@@ -96,6 +99,8 @@ export const HPKE_ENC_LENGTH = 1665;
 export const HPKE_ENCAPS_RANDOMNESS_LENGTH = 80;
 export const HPKE_KEY_LENGTH = LENGTH_32;
 export const HPKE_NONCE_LENGTH = LENGTH_12;
+/** `enc (1665) ‖ ciphertext (≥ 16)`, the layout of Go `crypto/hpke` `Seal` / `Open`. */
+export const HPKE_SERIALIZED_MIN_LENGTH = 1681;
 
 export const ERROR_BAD_MAC = "Bad MAC";
 export const ERROR_BAD_SIGNATURE = "Bad signature";
@@ -140,6 +145,8 @@ export const ERROR_HYBRID_KEM_PLAINTEXT =
   "hybrid-kem: plaintext must be a Uint8Array";
 export const ERROR_HYBRID_KEM_IV_LENGTH = "hybrid-kem: iv must be 12 bytes";
 export const ERROR_HYBRID_KEM_DECRYPT = "hybrid-kem: decryption failed";
+export const ERROR_HYBRID_KEM_ENCRYPTED =
+  "hybrid-kem: invalid encrypted payload";
 
 export const ERROR_HPKE_PUBLIC_KEY =
   "hpke: invalid recipient public key (expected 1665 bytes)";
@@ -151,3 +158,4 @@ export const ERROR_HPKE_INPUT =
 export const ERROR_HPKE_ENCAPS_RANDOMNESS_LENGTH =
   "hpke: encapsulation randomness must be 80 bytes";
 export const ERROR_HPKE_DECRYPT = "hpke: decryption failed";
+export const ERROR_HPKE_ENCRYPTED = "hpke: invalid encrypted payload";

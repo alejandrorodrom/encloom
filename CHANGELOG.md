@@ -13,12 +13,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`encloom/hybrid-kem`:** post-quantum hybrid encryption, suite `MLKEM1024-P384-HKDFSHA384-A256GCM` (ML-KEM-1024 + ECDH P-384 → HKDF-SHA-384 → AES-256-GCM). `generateKeyPair`, `encrypt` / `encryptSync`, `decrypt` / `decryptSync`; application-chosen `context` bound as HKDF `info` and GCM AAD; generic decrypt error; byte-exact recipe documented so any backend can interoperate without encloom.
 - **`encloom/hpke`:** HPKE (RFC 9180) mode Base, single-shot, with KEM `MLKEM1024-P384` (`0x0051`), HKDF-SHA384, AES-256-GCM. `generateKeyPair`, `encrypt` / `encryptSync`, `decrypt` / `decryptSync` with `context` (`info`) and optional `aad`. Matches the `draft-ietf-hpke-pq-05` A.6 test vector.
 - Constants for ML-KEM, P-384, hybrid-kem and HPKE sizes, identifiers and errors; types `MlKemKeyPair`, `MlKemEncapsulation`, `HybridPublicKey`, `HybridSecretKey`, `HybridKeyPair`, `HybridEncrypted`, `HybridEncryptOpts`, `HpkeKeyPair`, `HpkeEncrypted`, `HpkeEncryptOpts`.
-- Test vectors for other implementations: `tests/vectors/hybrid-kem-v1.json` and `tests/vectors/hpke-mlkem1024-p384.json`.
+- Test vectors for other implementations: `tests/vectors/hybrid-kem-v1.json`, `tests/vectors/hpke-mlkem1024-p384.json` and a subset of the official NIST ACVP FIPS 203 vectors for ML-KEM-1024 (`tests/vectors/ml-kem-1024-acvp.json`: keyGen, encaps, decaps with implicit rejection, key checks). `tests/vectors` and `CHANGELOG.md` are now part of the npm package.
+- **`serialize` / `deserialize`** in `encloom/hybrid-kem` (`0x01 ‖ mlKemCiphertext ‖ ephemeralPublicKey ‖ iv ‖ ciphertext`, versioned) and `encloom/hpke` (`enc ‖ ciphertext`, the Go `crypto/hpke` layout). `deserialize` rejects malformed input with the generic decrypt error. New constants `HYBRID_KEM_WIRE_VERSION`, `HYBRID_KEM_SERIALIZED_MIN_LENGTH`, `HPKE_SERIALIZED_MIN_LENGTH`, `ERROR_HYBRID_KEM_ENCRYPTED`, `ERROR_HPKE_ENCRYPTED`.
+- **Go interop:** `tests/interop/go` re-implements `hybrid-kem` and opens `hpke` with only the Go standard library; CI verifies both vectors with it and runs a live encloom ↔ Go round trip.
+- **Seed export for Go/Node interop:** `ml-kem.generateKeyPair()` returns the 64-byte `seed` (`d || z`); `hybrid-kem.generateKeyPair(mlKemSeed?)` accepts an optional 64-byte seed and returns `mlKemSeed`. Go `crypto/mlkem` and Node `ml-kem-1024` import only that seed.
 - **Docs:** post-quantum overview, module sections with full examples (including backends without encloom) and a migration guide from `encloom/ecies`.
 - Dependencies `@noble/post-quantum` and `@noble/curves`.
 
+### Security
+
+- **`encloom/hybrid-kem` KDF hardening (format of the unreleased `2.2.0`):** the recipient's uncompressed P-384 public key is now part of the HKDF input (`ikm = ssKem || ssEcdh || mlKemCiphertext || ephemeralPublicKey || ecdhPublicKey`, key binding per NIST SP 800-227) and `HYBRID_KEM_SUITE` is the HKDF salt (domain separation). `tests/vectors/hybrid-kem-v1.json` and the README recipe were regenerated.
+- `hpke` and `hybrid-kem` now validate `null` / `undefined` / primitive inputs and payloads up front, raising the documented typed or generic errors instead of `TypeError`. `hpke.encryptSync` wipes the key schedule output in a `finally` block on every path.
+- `hybrid-kem.decryptSync` reports a corrupt local `mlKemSecretKey` as `ERROR_HYBRID_KEM_SECRET_KEY` instead of the generic payload error; `encapsulate` failures keep the original error as `cause`.
+- `@noble/post-quantum` is constrained to `~0.8.1` (pre-1.0, not independently audited): patch fixes flow to users, a `0.9` release needs an explicit encloom upgrade.
+
 ### Changed
 
+- **Naming (before first npm release of `2.2.0`):** `MlKemEncapsulation.cipherText` → `ciphertext`, `HybridEncrypted.mlKemCipherText` → `mlKemCiphertext`, matching `Encrypted` / `HpkeEncrypted`.
+- `MlKemKeyPair` gains `seed` and `HybridKeyPair` gains `mlKemSeed` (additive).
+- `EC_GROUP_ORDER` / `ZERO32` are marked `/* @__PURE__ */` so PQ bundles tree-shake `hexToBytes`.
+- Tests: bundle-isolation checks now run in both directions (root / `ecies` bundles must not import PQ code) and fail when `dist/` is missing (CI builds before testing); added byte-offset `Uint8Array` view tests.
+- **Docs:** README documents the HPKE byte layout, the `ikmR` vs `skRm` vector mapping, the CodeQL (CWE-327) import advice, runtime compatibility, HPKE draft stability, a corrected ECIES overhead (81 bytes serialized) and a self-contained dual-decrypt migration guide (downgrade protection, key rotation, HPKE variant).
 - Non-breaking. `encloom/ecies` and every existing module are unchanged. The new modules are exported **only by subpath** (not from the package root) so existing bundles do not grow.
 
 ## [2.1.1] - 2026-11-25

@@ -14,7 +14,11 @@ const BUNDLES = ["ml-kem", "hybrid-kem", "hpke"].flatMap((name) => [
 ]);
 
 const distUrl = new URL("../dist/", import.meta.url);
-const hasDist = BUNDLES.every((file) => existsSync(new URL(file, distUrl)));
+const ROOT_BUNDLES = ["index", "ecies"].flatMap((name) => [
+  `${name}.mjs`,
+  `${name}.js`,
+]);
+const FORBIDDEN_IN_ROOT = ["@noble/post-quantum", "@noble/curves"];
 
 function importedSpecifiers(code: string): string[] {
   const pattern =
@@ -22,7 +26,27 @@ function importedSpecifiers(code: string): string[] {
   return [...code.matchAll(pattern)].map((match) => match[1]);
 }
 
-describe.skipIf(!hasDist)("post-quantum bundles stay isolated (dist/)", () => {
+describe("post-quantum bundles stay isolated (dist/)", () => {
+  it("dist/ has been built (run `npm run build` before `npm test`)", () => {
+    for (const file of [...BUNDLES, ...ROOT_BUNDLES]) {
+      expect(existsSync(new URL(file, distUrl)), `missing dist/${file}`).toBe(true);
+    }
+  });
+
+  for (const file of ROOT_BUNDLES) {
+    it(`${file} (secp256k1 side) does not import post-quantum code`, () => {
+      const code = readFileSync(new URL(file, distUrl), "utf8");
+      for (const specifier of importedSpecifiers(code)) {
+        for (const forbidden of FORBIDDEN_IN_ROOT) {
+          expect(
+            specifier.startsWith(forbidden),
+            `${file} imports ${specifier}`,
+          ).toBe(false);
+        }
+      }
+    });
+  }
+
   for (const file of BUNDLES) {
     it(`${file} only imports @noble PQ/curves/hashes/ciphers`, () => {
       const code = readFileSync(new URL(file, distUrl), "utf8");

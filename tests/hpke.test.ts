@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   ERROR_HPKE_DECRYPT,
   ERROR_HPKE_ENCAPS_RANDOMNESS_LENGTH,
+  ERROR_HPKE_ENCRYPTED,
   ERROR_HPKE_INPUT,
   ERROR_HPKE_PUBLIC_KEY,
   ERROR_HPKE_SECRET_KEY,
@@ -10,6 +11,7 @@ import {
   HPKE_ENC_LENGTH,
   HPKE_PUBLIC_KEY_LENGTH,
   HPKE_SECRET_KEY_LENGTH,
+  HPKE_SERIALIZED_MIN_LENGTH,
 } from "../src/constants.js";
 import { utf8ToBuffer } from "../src/helpers/encoding.js";
 import type { HpkeEncrypted } from "../src/hpke.js";
@@ -17,8 +19,10 @@ import {
   decrypt,
   decryptSync,
   encrypt,
+  deserialize,
   encryptSync,
   generateKeyPair,
+  serialize,
 } from "../src/hpke.js";
 
 interface HpkeVector {
@@ -95,6 +99,41 @@ describe("hpke (MLKEM1024-P384, HKDF-SHA384, AES-256-GCM)", () => {
     const empty = new Uint8Array(0);
     const enc = encryptSync(publicKey, empty, empty);
     expect(decryptSync(secretKey, enc, empty)).toEqual(empty);
+  });
+
+  describe("serialize / deserialize (enc ‖ ciphertext)", () => {
+    const { publicKey, secretKey } = generateKeyPair();
+    const enc = encryptSync(publicKey, message, context);
+
+    it("round-trips as enc ‖ ciphertext", () => {
+      const wire = serialize(enc);
+      expect(wire.length).toBe(HPKE_SERIALIZED_MIN_LENGTH + message.length);
+      expect(wire.subarray(0, HPKE_ENC_LENGTH)).toEqual(enc.enc);
+      expect(wire.subarray(HPKE_ENC_LENGTH)).toEqual(enc.ciphertext);
+      expect(decryptSync(secretKey, deserialize(wire), context)).toEqual(message);
+    });
+
+    it("opens the draft vector in concatenated form", () => {
+      const [first] = vector.encryptions;
+      const wire = u8(vector.enc + first.ct);
+      expect(
+        hexOf(decryptSync(u8(vector.skRm), deserialize(wire), u8(vector.info), u8(first.aad))),
+      ).toBe(first.pt);
+    });
+
+    it("rejects malformed input with the generic decrypt error", () => {
+      const cases = [
+        serialize(enc).subarray(0, HPKE_SERIALIZED_MIN_LENGTH - 1),
+        null,
+        "x",
+      ] as unknown as Uint8Array[];
+      for (const bad of cases) {
+        expect(() => deserialize(bad)).toThrow(ERROR_HPKE_DECRYPT);
+      }
+      expect(() => serialize({ ...enc, enc: enc.enc.subarray(1) })).toThrow(
+        ERROR_HPKE_ENCRYPTED,
+      );
+    });
   });
 
   describe("tampering", () => {
@@ -180,6 +219,50 @@ describe("hpke (MLKEM1024-P384, HKDF-SHA384, AES-256-GCM)", () => {
       expect(() => encryptSync(publicKey, message, context, text)).toThrow(
         ERROR_HPKE_INPUT,
       );
+    });
+
+    it("rejects undefined/null plaintext, context and payload with typed errors", () => {
+      const enc = encryptSync(publicKey, message, context);
+      const none = undefined as unknown as Uint8Array;
+      const nul = null as unknown as Uint8Array;
+      expect(() => encryptSync(publicKey, message, none)).toThrow(ERROR_HPKE_INPUT);
+      expect(() => encryptSync(publicKey, none, context)).toThrow(ERROR_HPKE_INPUT);
+      expect(() => encryptSync(publicKey, nul, context)).toThrow(ERROR_HPKE_INPUT);
+      expect(() => encryptSync(publicKey, message, nul)).toThrow(ERROR_HPKE_INPUT);
+      expect(() => decryptSync(secretKey, enc, none)).toThrow(ERROR_HPKE_INPUT);
+      expect(() => decryptSync(secretKey, enc, nul)).toThrow(ERROR_HPKE_INPUT);
+      for (const value of [null, undefined, 42, "x"] as unknown[]) {
+        expect(() =>
+          decryptSync(secretKey, value as HpkeEncrypted, context),
+        ).toThrow(ERROR_HPKE_DECRYPT);
+        expect(() =>
+          encryptSync(value as Uint8Array, message, context),
+        ).toThrow(ERROR_HPKE_PUBLIC_KEY);
+        expect(() => decryptSync(value as Uint8Array, enc, context)).toThrow(
+          ERROR_HPKE_SECRET_KEY,
+        );
+      }
+    });
+
+    it("works with Uint8Array views at a non-zero byteOffset", () => {
+      const shift = (bytes: Uint8Array): Uint8Array => {
+        const backing = new Uint8Array(bytes.length + 7);
+        backing.set(bytes, 5);
+        return backing.subarray(5, 5 + bytes.length);
+      };
+      const enc = encryptSync(
+        shift(publicKey),
+        shift(message),
+        shift(context),
+        shift(context),
+      );
+      const plain = decryptSync(
+        shift(secretKey),
+        { enc: shift(enc.enc), ciphertext: shift(enc.ciphertext) },
+        shift(context),
+        shift(context),
+      );
+      expect(plain).toEqual(message);
     });
 
     it("validates test-only encapsulation randomness", () => {

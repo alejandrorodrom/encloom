@@ -10,11 +10,16 @@ import {
   ERROR_BAD_EPHEM_PRIVATE_KEY,
   ERROR_HYBRID_KEM_CONTEXT,
   ERROR_HYBRID_KEM_DECRYPT,
+  ERROR_HYBRID_KEM_ENCRYPTED,
   ERROR_HYBRID_KEM_IV_LENGTH,
   ERROR_HYBRID_KEM_PLAINTEXT,
   ERROR_HYBRID_KEM_PUBLIC_KEY,
   ERROR_HYBRID_KEM_SECRET_KEY,
   ERROR_ML_KEM_ENCAPS_MSG_LENGTH,
+  ERROR_ML_KEM_SEED_LENGTH,
+  HYBRID_KEM_SERIALIZED_MIN_LENGTH,
+  HYBRID_KEM_SUITE,
+  HYBRID_KEM_WIRE_VERSION,
 } from "../src/constants.js";
 import { utf8ToBuffer } from "../src/helpers/encoding.js";
 import type {
@@ -26,8 +31,10 @@ import {
   decrypt,
   decryptSync,
   encrypt,
+  deserialize,
   encryptSync,
   generateKeyPair,
+  serialize,
 } from "../src/hybrid-kem.js";
 
 interface HybridVector {
@@ -44,7 +51,8 @@ interface HybridVector {
     | "plaintext",
     string
   >;
-  intermediates: Record<"ssKem" | "ssEcdh" | "key", string>;
+  suite: string;
+  intermediates: Record<"ssKem" | "ssEcdh" | "salt" | "key", string>;
   output: Record<keyof HybridEncrypted, string>;
 }
 
@@ -79,10 +87,23 @@ describe("hybrid-kem", () => {
     expect(secretKey.ecdhSecretKey.length).toBe(48);
   });
 
+  it("exposes the 64-byte ML-KEM seed and regenerates the same ML-KEM keys from it", () => {
+    const pair = generateKeyPair();
+    expect(pair.mlKemSeed.length).toBe(64);
+    const again = generateKeyPair(pair.mlKemSeed);
+    expect(again.mlKemSeed).toEqual(pair.mlKemSeed);
+    expect(again.publicKey.mlKemPublicKey).toEqual(pair.publicKey.mlKemPublicKey);
+    expect(again.secretKey.mlKemSecretKey).toEqual(pair.secretKey.mlKemSecretKey);
+    expect(again.publicKey.ecdhPublicKey).not.toEqual(pair.publicKey.ecdhPublicKey);
+    expect(() => generateKeyPair(new Uint8Array(32))).toThrow(
+      ERROR_ML_KEM_SEED_LENGTH,
+    );
+  });
+
   it("sync encrypt and decrypt round-trip", () => {
     const { publicKey, secretKey } = generateKeyPair();
     const enc = encryptSync(publicKey, message, context);
-    expect(enc.mlKemCipherText.length).toBe(1568);
+    expect(enc.mlKemCiphertext.length).toBe(1568);
     expect(enc.ephemeralPublicKey.length).toBe(97);
     expect(enc.iv.length).toBe(12);
     expect(enc.ciphertext.length).toBe(message.length + 16);
@@ -107,15 +128,65 @@ describe("hybrid-kem", () => {
     const a = encryptSync(publicKey, message, context);
     const b = encryptSync(publicKey, message, context);
     expect(a.ephemeralPublicKey).not.toEqual(b.ephemeralPublicKey);
-    expect(a.mlKemCipherText).not.toEqual(b.mlKemCipherText);
+    expect(a.mlKemCiphertext).not.toEqual(b.mlKemCiphertext);
     expect(a.iv).not.toEqual(b.iv);
+  });
+
+  describe("serialize / deserialize", () => {
+    const { publicKey, secretKey } = generateKeyPair();
+    const enc = encryptSync(publicKey, message, context);
+
+    it("round-trips with the documented layout", () => {
+      const wire = serialize(enc);
+      expect(wire.length).toBe(HYBRID_KEM_SERIALIZED_MIN_LENGTH + message.length);
+      expect(wire[0]).toBe(HYBRID_KEM_WIRE_VERSION);
+      expect(wire.subarray(1, 1569)).toEqual(enc.mlKemCiphertext);
+      expect(wire.subarray(1569, 1666)).toEqual(enc.ephemeralPublicKey);
+      expect(wire.subarray(1666, 1678)).toEqual(enc.iv);
+      expect(wire.subarray(1678)).toEqual(enc.ciphertext);
+      const back = deserialize(wire);
+      expect(back).toEqual(enc);
+      expect(decryptSync(secretKey, back, context)).toEqual(message);
+    });
+
+    it("returns copies, not views of the input", () => {
+      const wire = serialize(enc);
+      const back = deserialize(wire);
+      wire.fill(0);
+      expect(back).toEqual(enc);
+    });
+
+    it("rejects malformed input with the generic decrypt error", () => {
+      const wire = serialize(enc);
+      const wrongVersion = wire.slice();
+      wrongVersion[0] = 0x02;
+      const cases = [
+        wire.subarray(0, HYBRID_KEM_SERIALIZED_MIN_LENGTH - 1),
+        wrongVersion,
+        new Uint8Array(0),
+        null,
+        "x",
+      ] as unknown as Uint8Array[];
+      for (const bad of cases) {
+        expect(() => deserialize(bad)).toThrow(ERROR_HYBRID_KEM_DECRYPT);
+      }
+    });
+
+    it("refuses to serialize a malformed payload", () => {
+      expect(() =>
+        serialize({ ...enc, iv: new Uint8Array(16) }),
+      ).toThrow(ERROR_HYBRID_KEM_ENCRYPTED);
+      expect(() => serialize(null as unknown as HybridEncrypted)).toThrow(
+        ERROR_HYBRID_KEM_ENCRYPTED,
+      );
+    });
   });
 
   describe("tampering", () => {
     const { publicKey, secretKey } = generateKeyPair();
     const enc = encryptSync(publicKey, message, context);
     const fields: (keyof HybridEncrypted)[] = [
-      "mlKemCipherText",
+      "mlKemCiphertext",
       "iv",
       "ciphertext",
     ];
@@ -159,7 +230,7 @@ describe("hybrid-kem", () => {
 
     it("rejects malformed payloads with the generic error", () => {
       const cases: HybridEncrypted[] = [
-        { ...enc, mlKemCipherText: enc.mlKemCipherText.subarray(1) },
+        { ...enc, mlKemCiphertext: enc.mlKemCiphertext.subarray(1) },
         { ...enc, ephemeralPublicKey: enc.ephemeralPublicKey.subarray(1) },
         { ...enc, iv: new Uint8Array(16) },
         { ...enc, ciphertext: new Uint8Array(15) },
@@ -250,6 +321,83 @@ describe("hybrid-kem", () => {
       ).toThrow(ERROR_BAD_EPHEM_PRIVATE_KEY);
     });
 
+    it("rejects null, undefined and primitive keys and payloads without a TypeError", () => {
+      const enc = encryptSync(publicKey, message, context);
+      const junk = [null, undefined, 42, "x", true] as unknown[];
+      for (const value of junk) {
+        expect(() =>
+          encryptSync(value as HybridPublicKey, message, context),
+        ).toThrow(ERROR_HYBRID_KEM_PUBLIC_KEY);
+        expect(() =>
+          decryptSync(value as HybridSecretKey, enc, context),
+        ).toThrow(ERROR_HYBRID_KEM_SECRET_KEY);
+        expect(() =>
+          decryptSync(secretKey, value as HybridEncrypted, context),
+        ).toThrow(ERROR_HYBRID_KEM_DECRYPT);
+      }
+      expect(() =>
+        encryptSync(publicKey, message, undefined as unknown as Uint8Array),
+      ).toThrow(ERROR_HYBRID_KEM_CONTEXT);
+      expect(() =>
+        encryptSync(publicKey, undefined as unknown as Uint8Array, context),
+      ).toThrow(ERROR_HYBRID_KEM_PLAINTEXT);
+      expect(() =>
+        decryptSync(secretKey, enc, null as unknown as Uint8Array),
+      ).toThrow(ERROR_HYBRID_KEM_CONTEXT);
+    });
+
+    it("distinguishes a corrupt local mlKemSecretKey from a bad payload", () => {
+      const enc = encryptSync(publicKey, message, context);
+      const mlKemSecretKey = secretKey.mlKemSecretKey.slice();
+      mlKemSecretKey[3100] ^= 1;
+      expect(() =>
+        decryptSync({ ...secretKey, mlKemSecretKey }, enc, context),
+      ).toThrow(ERROR_HYBRID_KEM_SECRET_KEY);
+    });
+
+    it("works with Uint8Array views at a non-zero byteOffset", () => {
+      const shift = (bytes: Uint8Array): Uint8Array => {
+        const backing = new Uint8Array(bytes.length + 7);
+        backing.set(bytes, 5);
+        return backing.subarray(5, 5 + bytes.length);
+      };
+      const enc = encryptSync(
+        {
+          mlKemPublicKey: shift(publicKey.mlKemPublicKey),
+          ecdhPublicKey: shift(publicKey.ecdhPublicKey),
+        },
+        shift(message),
+        shift(context),
+      );
+      const shifted: HybridEncrypted = {
+        mlKemCiphertext: shift(enc.mlKemCiphertext),
+        ephemeralPublicKey: shift(enc.ephemeralPublicKey),
+        iv: shift(enc.iv),
+        ciphertext: shift(enc.ciphertext),
+      };
+      const plain = decryptSync(
+        {
+          mlKemSecretKey: shift(secretKey.mlKemSecretKey),
+          ecdhSecretKey: shift(secretKey.ecdhSecretKey),
+        },
+        shifted,
+        shift(context),
+      );
+      expect(plain).toEqual(message);
+    });
+
+    it("binds the recipient ECDH public key into the key derivation", () => {
+      const enc = encryptSync(publicKey, message, context);
+      const other = generateKeyPair();
+      const swapped: HybridSecretKey = {
+        mlKemSecretKey: secretKey.mlKemSecretKey,
+        ecdhSecretKey: other.secretKey.ecdhSecretKey,
+      };
+      expect(() => decryptSync(swapped, enc, context)).toThrow(
+        ERROR_HYBRID_KEM_DECRYPT,
+      );
+    });
+
     it("does not wipe caller-provided test overrides", () => {
       const ephemeralSecretKey = u8(vector.inputs.ephemeralSecretKey);
       const iv = u8(vector.inputs.iv);
@@ -289,17 +437,20 @@ describe("hybrid-kem", () => {
       const ssEcdh = ephemeral.computeSecret(Buffer.from(inputs.ecdhPublicKey, "hex"));
       expect(ssEcdh.toString("hex")).toBe(intermediates.ssEcdh);
       const ssKem = ml_kem1024.decapsulate(
-        u8(output.mlKemCipherText),
+        u8(output.mlKemCiphertext),
         u8(inputs.mlKemSecretKey),
       );
       expect(hexOf(ssKem)).toBe(intermediates.ssKem);
       const ikm = Buffer.concat([
         ssKem,
         ssEcdh,
-        u8(output.mlKemCipherText),
+        u8(output.mlKemCiphertext),
         u8(output.ephemeralPublicKey),
+        u8(inputs.ecdhPublicKey),
       ]);
-      const key = hkdfSync("sha384", ikm, Buffer.alloc(0), u8(inputs.context), 32);
+      const salt = Buffer.from(vector.suite, "utf8");
+      expect(salt.toString("hex")).toBe(intermediates.salt);
+      const key = hkdfSync("sha384", ikm, salt, u8(inputs.context), 32);
       expect(hexOf(new Uint8Array(key))).toBe(intermediates.key);
     });
 
@@ -309,7 +460,7 @@ describe("hybrid-kem", () => {
         encapsMsg: u8(inputs.encapsMsg),
         iv: u8(inputs.iv),
       });
-      expect(hexOf(enc.mlKemCipherText)).toBe(output.mlKemCipherText);
+      expect(hexOf(enc.mlKemCiphertext)).toBe(output.mlKemCiphertext);
       expect(hexOf(enc.ephemeralPublicKey)).toBe(output.ephemeralPublicKey);
       expect(hexOf(enc.iv)).toBe(output.iv);
       expect(hexOf(enc.ciphertext)).toBe(output.ciphertext);
@@ -317,7 +468,7 @@ describe("hybrid-kem", () => {
 
     it("decryptSync opens the vector output", () => {
       const enc: HybridEncrypted = {
-        mlKemCipherText: u8(output.mlKemCipherText),
+        mlKemCiphertext: u8(output.mlKemCiphertext),
         ephemeralPublicKey: u8(output.ephemeralPublicKey),
         iv: u8(output.iv),
         ciphertext: u8(output.ciphertext),
@@ -336,17 +487,18 @@ describe("hybrid-kem", () => {
     ecdh.setPrivateKey(Buffer.from(secretKey.ecdhSecretKey));
     const ssEcdh = ecdh.computeSecret(Buffer.from(enc.ephemeralPublicKey));
     const ssKem = ml_kem1024.decapsulate(
-      enc.mlKemCipherText,
+      enc.mlKemCiphertext,
       secretKey.mlKemSecretKey,
     );
     const ikm = Buffer.concat([
       ssKem,
       ssEcdh,
-      enc.mlKemCipherText,
+      enc.mlKemCiphertext,
       enc.ephemeralPublicKey,
+      publicKey.ecdhPublicKey,
     ]);
     const key = Buffer.from(
-      hkdfSync("sha384", ikm, Buffer.alloc(0), context, 32),
+      hkdfSync("sha384", ikm, Buffer.from(HYBRID_KEM_SUITE, "utf8"), context, 32),
     );
     const body = enc.ciphertext.subarray(0, -16);
     const tag = enc.ciphertext.subarray(-16);
