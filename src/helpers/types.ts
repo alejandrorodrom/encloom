@@ -69,3 +69,90 @@ export interface AesGcmJsonWire {
   key: string;
   stream: string;
 }
+
+/** ML-KEM-1024 key pair (FIPS 203). */
+export interface MlKemKeyPair {
+  /** Encapsulation key, 1568 bytes. */
+  publicKey: Uint8Array;
+  /** Expanded decapsulation key, 3168 bytes. */
+  secretKey: Uint8Array;
+}
+
+/** Result of ML-KEM-1024 encapsulation. */
+export interface MlKemEncapsulation {
+  /** Ciphertext to send to the key owner, 1568 bytes. */
+  cipherText: Uint8Array;
+  /** Shared secret, 32 bytes. Keep it local. */
+  sharedSecret: Uint8Array;
+}
+
+/** Recipient public key for `encloom/hybrid-kem`. */
+export interface HybridPublicKey {
+  /** ML-KEM-1024 encapsulation key, 1568 bytes. */
+  mlKemPublicKey: Uint8Array;
+  /** Uncompressed P-384 point (`0x04 || X || Y`), 97 bytes. */
+  ecdhPublicKey: Uint8Array;
+}
+
+/** Recipient secret key for `encloom/hybrid-kem`. */
+export interface HybridSecretKey {
+  /** ML-KEM-1024 expanded decapsulation key, 3168 bytes. */
+  mlKemSecretKey: Uint8Array;
+  /** P-384 private scalar, 48 bytes big-endian. */
+  ecdhSecretKey: Uint8Array;
+}
+
+export interface HybridKeyPair {
+  publicKey: HybridPublicKey;
+  secretKey: HybridSecretKey;
+}
+
+/** Output of `encloom/hybrid-kem` encryption. */
+export interface HybridEncrypted {
+  /** ML-KEM-1024 ciphertext, 1568 bytes. */
+  mlKemCipherText: Uint8Array;
+  /** Ephemeral uncompressed P-384 point, 97 bytes. */
+  ephemeralPublicKey: Uint8Array;
+  /** AES-256-GCM nonce, 12 bytes. */
+  iv: Uint8Array;
+  /** AES-256-GCM ciphertext with the 16-byte tag appended. */
+  ciphertext: Uint8Array;
+}
+
+/**
+ * Test-only overrides for `encloom/hybrid-kem` encryption.
+ * Fixing any of them makes the output deterministic — never use in production.
+ */
+export interface HybridEncryptOpts {
+  /** Ephemeral P-384 private scalar, 48 bytes. */
+  ephemeralSecretKey: Uint8Array;
+  /** ML-KEM-1024 encapsulation randomness `m`, 32 bytes. */
+  encapsMsg: Uint8Array;
+  /** AES-256-GCM nonce, 12 bytes. */
+  iv: Uint8Array;
+}
+
+/** Key pair for `encloom/hpke` (KEM `MLKEM1024-P384`). */
+export interface HpkeKeyPair {
+  /** Hybrid encapsulation key, 1665 bytes. */
+  publicKey: Uint8Array;
+  /** Hybrid decapsulation key in 32-byte seed format. */
+  secretKey: Uint8Array;
+}
+
+/** Output of `encloom/hpke` encryption. */
+export interface HpkeEncrypted {
+  /** HPKE encapsulated key, 1665 bytes. */
+  enc: Uint8Array;
+  /** AES-256-GCM ciphertext with the 16-byte tag appended. */
+  ciphertext: Uint8Array;
+}
+
+/**
+ * Test-only overrides for `encloom/hpke` encryption.
+ * Fixing them makes the output deterministic — never use in production.
+ */
+export interface HpkeEncryptOpts {
+  /** Encapsulation randomness (`ikmE` in the draft test vectors), 80 bytes. */
+  encapsRandomness: Uint8Array;
+}

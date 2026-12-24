@@ -1,7 +1,7 @@
 {
   "name": "encloom",
-  "version": "2.1.1",
-  "description": "TypeScript/JavaScript cryptographic toolkit: SHA-2 and SHA-3 (incl. Keccak), HMAC, AES-CBC, AES-GCM, PBKDF2, secure random, and secp256k1 (ECDSA, ECDH, ECIES). Subpath exports with tree-shaking; APIs use Uint8Array.",
+  "version": "2.2.0",
+  "description": "TypeScript/JavaScript cryptographic toolkit: SHA-2 and SHA-3 (incl. Keccak), HMAC, AES-CBC, AES-GCM, PBKDF2, secure random, secp256k1 (ECDSA, ECDH, ECIES), and post-quantum hybrid encryption (ML-KEM-1024 + P-384, HPKE). Subpath exports with tree-shaking; APIs use Uint8Array.",
   "engines": {
     "node": ">=20.19.0"
   },
@@ -164,6 +164,39 @@
         "default": "./dist/ecies.js"
       }
     },
+    "./ml-kem": {
+      "types": "./dist/ml-kem.d.ts",
+      "import": {
+        "types": "./dist/ml-kem.d.mts",
+        "default": "./dist/ml-kem.mjs"
+      },
+      "require": {
+        "types": "./dist/ml-kem.d.ts",
+        "default": "./dist/ml-kem.js"
+      }
+    },
+    "./hybrid-kem": {
+      "types": "./dist/hybrid-kem.d.ts",
+      "import": {
+        "types": "./dist/hybrid-kem.d.mts",
+        "default": "./dist/hybrid-kem.mjs"
+      },
+      "require": {
+        "types": "./dist/hybrid-kem.d.ts",
+        "default": "./dist/hybrid-kem.js"
+      }
+    },
+    "./hpke": {
+      "types": "./dist/hpke.d.ts",
+      "import": {
+        "types": "./dist/hpke.d.mts",
+        "default": "./dist/hpke.mjs"
+      },
+      "require": {
+        "types": "./dist/hpke.d.ts",
+        "default": "./dist/hpke.js"
+      }
+    },
     "./hmac": {
       "types": "./dist/hmac.d.ts",
       "import": {
@@ -261,6 +294,15 @@
       "ecies": [
         "./dist/ecies.d.ts"
       ],
+      "ml-kem": [
+        "./dist/ml-kem.d.ts"
+      ],
+      "hybrid-kem": [
+        "./dist/hybrid-kem.d.ts"
+      ],
+      "hpke": [
+        "./dist/hpke.d.ts"
+      ],
       "hmac": [
         "./dist/hmac.d.ts"
       ],
@@ -296,6 +338,14 @@
     "ecdh",
     "ecdsa",
     "ecies",
+    "post-quantum",
+    "pqc",
+    "ml-kem",
+    "fips-203",
+    "hybrid-kem",
+    "hpke",
+    "p-384",
+    "cnsa",
     "aes",
     "aes-gcm",
     "hmac",
@@ -336,7 +386,9 @@
   },
   "dependencies": {
     "@noble/ciphers": "^2.4.0",
-    "@noble/hashes": "^2.4.0",
+    "@noble/curves": "^2.5.2",
+    "@noble/hashes": "^2.5.1",
+    "@noble/post-quantum": "^0.8.1",
     "@noble/secp256k1": "^3.2.0"
   },
   "overrides": {

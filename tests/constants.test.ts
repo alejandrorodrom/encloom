@@ -46,6 +46,7 @@ import {
   VERIFY_OP,
   ZERO32,
 } from "../src/constants.js";
+import * as constants from "../src/constants.js";
 
 describe("constants (export snapshot batch 1 / 10)", () => {
   it("AES_BROWSER_ALGO", () => {
@@ -242,4 +243,61 @@ describe("constants (export snapshot batch 5 — records 41–44)", () => {
       "0000000000000000000000000000000000000000000000000000000000000000",
     );
   });
+});
+
+describe("constants (post-quantum: ML-KEM, P-384, hybrid-kem, HPKE)", () => {
+  const expected: Record<string, number | string> = {
+    ML_KEM_1024_PUBLIC_KEY_LENGTH: 1568,
+    ML_KEM_1024_SECRET_KEY_LENGTH: 3168,
+    ML_KEM_1024_CIPHERTEXT_LENGTH: 1568,
+    ML_KEM_SHARED_SECRET_LENGTH: 32,
+    ML_KEM_SEED_LENGTH: 64,
+    ML_KEM_ENCAPS_MSG_LENGTH: 32,
+    P384_SECRET_KEY_LENGTH: 48,
+    P384_PUBLIC_KEY_UNCOMPRESSED_LENGTH: 97,
+    P384_SHARED_SECRET_LENGTH: 48,
+    HYBRID_KEM_SUITE: "MLKEM1024-P384-HKDFSHA384-A256GCM",
+    HYBRID_KEM_KEY_LENGTH: 32,
+    HYBRID_KEM_IV_LENGTH: 12,
+    HPKE_MODE_BASE: 0x00,
+    HPKE_KEM_MLKEM1024_P384: 0x0051,
+    HPKE_KDF_HKDF_SHA384: 0x0002,
+    HPKE_AEAD_AES_256_GCM: 0x0002,
+    HPKE_PUBLIC_KEY_LENGTH: 1665,
+    HPKE_SECRET_KEY_LENGTH: 32,
+    HPKE_ENC_LENGTH: 1665,
+    HPKE_ENCAPS_RANDOMNESS_LENGTH: 80,
+    HPKE_KEY_LENGTH: 32,
+    HPKE_NONCE_LENGTH: 12,
+    ERROR_ML_KEM_PUBLIC_KEY:
+      "ML-KEM-1024: invalid public key (expected 1568 bytes)",
+    ERROR_ML_KEM_SECRET_KEY:
+      "ML-KEM-1024: invalid secret key (expected 3168 bytes)",
+    ERROR_ML_KEM_CIPHERTEXT_LENGTH: "ML-KEM-1024: ciphertext must be 1568 bytes",
+    ERROR_ML_KEM_SEED_LENGTH: "ML-KEM-1024: seed must be 64 bytes",
+    ERROR_ML_KEM_ENCAPS_MSG_LENGTH:
+      "ML-KEM-1024: encapsulation message must be 32 bytes",
+    ERROR_HYBRID_KEM_PUBLIC_KEY: "hybrid-kem: invalid recipient public key",
+    ERROR_HYBRID_KEM_SECRET_KEY: "hybrid-kem: invalid recipient secret key",
+    ERROR_HYBRID_KEM_CONTEXT:
+      "hybrid-kem: context must be a non-empty Uint8Array",
+    ERROR_HYBRID_KEM_PLAINTEXT: "hybrid-kem: plaintext must be a Uint8Array",
+    ERROR_HYBRID_KEM_IV_LENGTH: "hybrid-kem: iv must be 12 bytes",
+    ERROR_HYBRID_KEM_DECRYPT: "hybrid-kem: decryption failed",
+    ERROR_HPKE_PUBLIC_KEY:
+      "hpke: invalid recipient public key (expected 1665 bytes)",
+    ERROR_HPKE_SECRET_KEY:
+      "hpke: invalid recipient secret key (expected 32 bytes)",
+    ERROR_HPKE_SEED_LENGTH: "hpke: seed must be 32 bytes",
+    ERROR_HPKE_INPUT: "hpke: plaintext, context and aad must be Uint8Array",
+    ERROR_HPKE_ENCAPS_RANDOMNESS_LENGTH:
+      "hpke: encapsulation randomness must be 80 bytes",
+    ERROR_HPKE_DECRYPT: "hpke: decryption failed",
+  };
+
+  for (const [name, value] of Object.entries(expected)) {
+    it(name, () => {
+      expect((constants as Record<string, unknown>)[name]).toBe(value);
+    });
+  }
 });

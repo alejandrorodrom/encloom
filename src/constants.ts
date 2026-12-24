@@ -71,6 +71,32 @@ export const EC_GROUP_ORDER = new Uint8Array(
 
 export const ZERO32 = new Uint8Array(LENGTH_32).fill(LENGTH_0);
 
+export const ML_KEM_1024_PUBLIC_KEY_LENGTH = 1568;
+export const ML_KEM_1024_SECRET_KEY_LENGTH = 3168;
+export const ML_KEM_1024_CIPHERTEXT_LENGTH = 1568;
+export const ML_KEM_SHARED_SECRET_LENGTH = LENGTH_32;
+export const ML_KEM_SEED_LENGTH = LENGTH_64;
+export const ML_KEM_ENCAPS_MSG_LENGTH = LENGTH_32;
+
+export const P384_SECRET_KEY_LENGTH = 48;
+export const P384_PUBLIC_KEY_UNCOMPRESSED_LENGTH = 97;
+export const P384_SHARED_SECRET_LENGTH = 48;
+
+export const HYBRID_KEM_SUITE = "MLKEM1024-P384-HKDFSHA384-A256GCM";
+export const HYBRID_KEM_KEY_LENGTH = LENGTH_32;
+export const HYBRID_KEM_IV_LENGTH = LENGTH_12;
+
+export const HPKE_MODE_BASE = 0x00;
+export const HPKE_KEM_MLKEM1024_P384 = 0x0051;
+export const HPKE_KDF_HKDF_SHA384 = 0x0002;
+export const HPKE_AEAD_AES_256_GCM = 0x0002;
+export const HPKE_PUBLIC_KEY_LENGTH = 1665;
+export const HPKE_SECRET_KEY_LENGTH = LENGTH_32;
+export const HPKE_ENC_LENGTH = 1665;
+export const HPKE_ENCAPS_RANDOMNESS_LENGTH = 80;
+export const HPKE_KEY_LENGTH = LENGTH_32;
+export const HPKE_NONCE_LENGTH = LENGTH_12;
+
 export const ERROR_BAD_MAC = "Bad MAC";
 export const ERROR_BAD_SIGNATURE = "Bad signature";
 export const ERROR_BAD_PRIVATE_KEY = "Bad private key";
@@ -93,3 +119,35 @@ export const ERROR_AES_GCM_NONCE_LENGTH =
   "AES-GCM: nonce must be at least 8 bytes";
 export const ERROR_AES_GCM_CIPHERTEXT_LENGTH =
   "AES-GCM: ciphertext must be longer than the authentication tag";
+
+export const ERROR_ML_KEM_PUBLIC_KEY =
+  "ML-KEM-1024: invalid public key (expected 1568 bytes)";
+export const ERROR_ML_KEM_SECRET_KEY =
+  "ML-KEM-1024: invalid secret key (expected 3168 bytes)";
+export const ERROR_ML_KEM_CIPHERTEXT_LENGTH =
+  "ML-KEM-1024: ciphertext must be 1568 bytes";
+export const ERROR_ML_KEM_SEED_LENGTH = "ML-KEM-1024: seed must be 64 bytes";
+export const ERROR_ML_KEM_ENCAPS_MSG_LENGTH =
+  "ML-KEM-1024: encapsulation message must be 32 bytes";
+
+export const ERROR_HYBRID_KEM_PUBLIC_KEY =
+  "hybrid-kem: invalid recipient public key";
+export const ERROR_HYBRID_KEM_SECRET_KEY =
+  "hybrid-kem: invalid recipient secret key";
+export const ERROR_HYBRID_KEM_CONTEXT =
+  "hybrid-kem: context must be a non-empty Uint8Array";
+export const ERROR_HYBRID_KEM_PLAINTEXT =
+  "hybrid-kem: plaintext must be a Uint8Array";
+export const ERROR_HYBRID_KEM_IV_LENGTH = "hybrid-kem: iv must be 12 bytes";
+export const ERROR_HYBRID_KEM_DECRYPT = "hybrid-kem: decryption failed";
+
+export const ERROR_HPKE_PUBLIC_KEY =
+  "hpke: invalid recipient public key (expected 1665 bytes)";
+export const ERROR_HPKE_SECRET_KEY =
+  "hpke: invalid recipient secret key (expected 32 bytes)";
+export const ERROR_HPKE_SEED_LENGTH = "hpke: seed must be 32 bytes";
+export const ERROR_HPKE_INPUT =
+  "hpke: plaintext, context and aad must be Uint8Array";
+export const ERROR_HPKE_ENCAPS_RANDOMNESS_LENGTH =
+  "hpke: encapsulation randomness must be 80 bytes";
+export const ERROR_HPKE_DECRYPT = "hpke: decryption failed";

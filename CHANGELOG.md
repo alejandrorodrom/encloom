@@ -5,6 +5,22 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.2.0] - 2026-12-23
+
+### Added
+
+- **`encloom/ml-kem`:** ML-KEM-1024 (NIST FIPS 203) `generateKeyPair`, `encapsulate`, `decapsulate`, with length validation.
+- **`encloom/hybrid-kem`:** post-quantum hybrid encryption, suite `MLKEM1024-P384-HKDFSHA384-A256GCM` (ML-KEM-1024 + ECDH P-384 → HKDF-SHA-384 → AES-256-GCM). `generateKeyPair`, `encrypt` / `encryptSync`, `decrypt` / `decryptSync`; application-chosen `context` bound as HKDF `info` and GCM AAD; generic decrypt error; byte-exact recipe documented so any backend can interoperate without encloom.
+- **`encloom/hpke`:** HPKE (RFC 9180) mode Base, single-shot, with KEM `MLKEM1024-P384` (`0x0051`), HKDF-SHA384, AES-256-GCM. `generateKeyPair`, `encrypt` / `encryptSync`, `decrypt` / `decryptSync` with `context` (`info`) and optional `aad`. Matches the `draft-ietf-hpke-pq-05` A.6 test vector.
+- Constants for ML-KEM, P-384, hybrid-kem and HPKE sizes, identifiers and errors; types `MlKemKeyPair`, `MlKemEncapsulation`, `HybridPublicKey`, `HybridSecretKey`, `HybridKeyPair`, `HybridEncrypted`, `HybridEncryptOpts`, `HpkeKeyPair`, `HpkeEncrypted`, `HpkeEncryptOpts`.
+- Test vectors for other implementations: `tests/vectors/hybrid-kem-v1.json` and `tests/vectors/hpke-mlkem1024-p384.json`.
+- **Docs:** post-quantum overview, module sections with full examples (including backends without encloom) and a migration guide from `encloom/ecies`.
+- Dependencies `@noble/post-quantum` and `@noble/curves`.
+
+### Changed
+
+- Non-breaking. `encloom/ecies` and every existing module are unchanged. The new modules are exported **only by subpath** (not from the package root) so existing bundles do not grow.
+
 ## [2.1.1] - 2026-11-25
 
 ### Changed

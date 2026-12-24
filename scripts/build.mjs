@@ -15,6 +15,9 @@ const ENTRIES = {
   ecdh: "src/ecdh.ts",
   ecdsa: "src/ecdsa.ts",
   ecies: "src/ecies.ts",
+  "ml-kem": "src/ml-kem.ts",
+  "hybrid-kem": "src/hybrid-kem.ts",
+  hpke: "src/hpke.ts",
   hmac: "src/hmac.ts",
   pbkdf2: "src/pbkdf2.ts",
   random: "src/random.ts",
@@ -33,6 +36,8 @@ const EXTERNAL = [
   "pbkdf2",
   "@noble/hashes/*",
   "@noble/ciphers/*",
+  "@noble/curves/*",
+  "@noble/post-quantum/*",
   "@noble/secp256k1",
 ];
 
