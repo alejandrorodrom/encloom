@@ -102,6 +102,13 @@ export const HPKE_NONCE_LENGTH = LENGTH_12;
 /** `enc (1665) ‖ ciphertext (≥ 16)`, the layout of Go `crypto/hpke` `Seal` / `Open`. */
 export const HPKE_SERIALIZED_MIN_LENGTH = 1681;
 
+export const ECIES_P384_SUITE = "P384-HKDFSHA384-A256GCM";
+export const ECIES_P384_KEY_LENGTH = LENGTH_32;
+export const ECIES_P384_IV_LENGTH = LENGTH_12;
+export const ECIES_P384_WIRE_VERSION = 0x01;
+/** `version (1) ‖ ephemeralPublicKey (97) ‖ iv (12) ‖ ciphertext (≥ 16)`. */
+export const ECIES_P384_SERIALIZED_MIN_LENGTH = 126;
+
 export const ERROR_BAD_MAC = "Bad MAC";
 export const ERROR_BAD_SIGNATURE = "Bad signature";
 export const ERROR_BAD_PRIVATE_KEY = "Bad private key";
@@ -159,3 +166,16 @@ export const ERROR_HPKE_ENCAPS_RANDOMNESS_LENGTH =
   "hpke: encapsulation randomness must be 80 bytes";
 export const ERROR_HPKE_DECRYPT = "hpke: decryption failed";
 export const ERROR_HPKE_ENCRYPTED = "hpke: invalid encrypted payload";
+
+export const ERROR_ECIES_P384_PUBLIC_KEY =
+  "ecies-p384: invalid recipient public key";
+export const ERROR_ECIES_P384_SECRET_KEY =
+  "ecies-p384: invalid recipient secret key";
+export const ERROR_ECIES_P384_CONTEXT =
+  "ecies-p384: context must be a non-empty Uint8Array";
+export const ERROR_ECIES_P384_PLAINTEXT =
+  "ecies-p384: plaintext must be a Uint8Array";
+export const ERROR_ECIES_P384_IV_LENGTH = "ecies-p384: iv must be 12 bytes";
+export const ERROR_ECIES_P384_DECRYPT = "ecies-p384: decryption failed";
+export const ERROR_ECIES_P384_ENCRYPTED =
+  "ecies-p384: invalid encrypted payload";

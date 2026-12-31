@@ -185,3 +185,39 @@ export interface HpkeEncryptOpts {
   /** Encapsulation randomness (`ikmE` in the draft test vectors), 80 bytes. */
   encapsRandomness: Uint8Array;
 }
+
+/**
+ * Key pair for `encloom/ecies-p384` (suite `P384-HKDFSHA384-A256GCM`). As returned
+ * by `generateKeyPair`, `secretKey` is non-enumerable and read-only, and `toJSON`
+ * returns only `publicKey`: serializing, inspecting or spreading the pair only
+ * keeps `publicKey`.
+ */
+export interface EciesP384KeyPair {
+  /** Uncompressed P-384 point (`0x04 || X || Y`), 97 bytes. */
+  publicKey: Uint8Array;
+  /** P-384 private scalar, 48 bytes big-endian. */
+  secretKey: Uint8Array;
+  /** Present on pairs from `generateKeyPair`: returns only `{ publicKey }`. */
+  toJSON?(): { publicKey: Uint8Array };
+}
+
+/** Output of `encloom/ecies-p384` encryption. */
+export interface EciesP384Encrypted {
+  /** Ephemeral uncompressed P-384 point, 97 bytes. */
+  ephemeralPublicKey: Uint8Array;
+  /** AES-256-GCM nonce, 12 bytes. */
+  iv: Uint8Array;
+  /** AES-256-GCM ciphertext with the 16-byte tag appended. */
+  ciphertext: Uint8Array;
+}
+
+/**
+ * Test-only overrides for `encloom/ecies-p384` encryption.
+ * Fixing any of them makes the output deterministic — never use in production.
+ */
+export interface EciesP384EncryptOpts {
+  /** Ephemeral P-384 private scalar, 48 bytes. */
+  ephemeralSecretKey: Uint8Array;
+  /** AES-256-GCM nonce, 12 bytes. */
+  iv: Uint8Array;
+}

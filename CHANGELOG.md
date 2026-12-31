@@ -5,6 +5,14 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.4.0] - 2026-12-31
+
+### Added
+
+- **`encloom/ecies-p384`:** classical P-384 encryption, suite `P384-HKDFSHA384-A256GCM` (ECDH P-384 → HKDF-SHA-384 → AES-256-GCM). For peers that cannot yet run ML-KEM-1024. `generateKeyPair`, `encrypt` / `encryptSync`, `decrypt` / `decryptSync`, `serialize` / `deserialize`; required `context` bound as HKDF `info` and GCM AAD; generic decrypt error; byte-exact recipe so a backend can interoperate with only P-384, HKDF-SHA-384 and AES-256-GCM. Subpath only (not re-exported from the package root). Not quantum-resistant; prefer `hybrid-kem` or `hpke` when both sides can run ML-KEM.
+- Constants `ECIES_P384_*` and `ERROR_ECIES_P384_*`; types `EciesP384KeyPair`, `EciesP384Encrypted`, `EciesP384EncryptOpts`. `generateKeyPair` seals `secretKey` the same way as the PQ key pairs.
+- Test vector `tests/vectors/ecies-p384-v1.json` (inputs, intermediates `ssEcdh` / `salt` / `key`, and output; cross-checked against `node:crypto` and the Go standard library). Go interop in `tests/interop/go` covers this suite as well.
+
 ## [2.3.0] - 2026-12-24
 
 ### Security

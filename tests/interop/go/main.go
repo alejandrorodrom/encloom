@@ -1,5 +1,6 @@
-// Independent implementation of encloom/hybrid-kem and encloom/hpke using only the
-// Go standard library. Driven by tests/interop-go.test.ts.
+// Independent implementation of encloom/hybrid-kem, encloom/hpke and
+// encloom/ecies-p384 using only the Go standard library. Driven by
+// tests/interop-go.test.ts.
 //
 //	go run . vectors <tests/vectors dir>   check the published JSON vectors
 //	go run . roundtrip < input.json        open encloom payloads, seal new ones back
@@ -24,11 +25,13 @@ import (
 )
 
 const (
-	hybridSuite       = "MLKEM1024-P384-HKDFSHA384-A256GCM"
-	hybridWireVersion = 0x01
-	mlKemCtLen        = 1568
-	p384PointLen      = 97
-	ivLen             = 12
+	hybridSuite          = "MLKEM1024-P384-HKDFSHA384-A256GCM"
+	eciesP384Suite       = "P384-HKDFSHA384-A256GCM"
+	hybridWireVersion    = 0x01
+	eciesP384WireVersion = 0x01
+	mlKemCtLen           = 1568
+	p384PointLen         = 97
+	ivLen                = 12
 )
 
 type hexBytes []byte
@@ -126,6 +129,75 @@ func hybridSeal(mlKemPub, ecdhPub, context, plaintext []byte) ([]byte, error) {
 	rand.Read(iv)
 	ct := aead.Seal(nil, iv, plaintext, context)
 	return bytes.Join([][]byte{{hybridWireVersion}, mlKemCt, ephemeralPub, iv, ct}, nil), nil
+}
+
+func eciesP384Key(ssEcdh, ephemeralPub, recipientPub, context []byte) ([]byte, error) {
+	ikm := bytes.Join([][]byte{ssEcdh, ephemeralPub, recipientPub}, nil)
+	return hkdf.Key(sha512.New384, ikm, []byte(eciesP384Suite), string(context), 32)
+}
+
+type eciesP384Parts struct{ ephemeralPub, iv, ct []byte }
+
+func eciesP384Open(secretKey, context []byte, p eciesP384Parts) ([]byte, error) {
+	priv, err := ecdh.P384().NewPrivateKey(secretKey)
+	if err != nil {
+		return nil, err
+	}
+	ephemeral, err := ecdh.P384().NewPublicKey(p.ephemeralPub)
+	if err != nil {
+		return nil, err
+	}
+	ssEcdh, err := priv.ECDH(ephemeral)
+	if err != nil {
+		return nil, err
+	}
+	key, err := eciesP384Key(ssEcdh, p.ephemeralPub, priv.PublicKey().Bytes(), context)
+	if err != nil {
+		return nil, err
+	}
+	aead, err := gcm(key)
+	if err != nil {
+		return nil, err
+	}
+	return aead.Open(nil, p.iv, p.ct, context)
+}
+
+func eciesP384Seal(publicKey, context, plaintext []byte) ([]byte, error) {
+	recipient, err := ecdh.P384().NewPublicKey(publicKey)
+	if err != nil {
+		return nil, err
+	}
+	ephemeral, err := ecdh.P384().GenerateKey(rand.Reader)
+	if err != nil {
+		return nil, err
+	}
+	ssEcdh, err := ephemeral.ECDH(recipient)
+	if err != nil {
+		return nil, err
+	}
+	ephemeralPub := ephemeral.PublicKey().Bytes()
+	key, err := eciesP384Key(ssEcdh, ephemeralPub, publicKey, context)
+	if err != nil {
+		return nil, err
+	}
+	aead, err := gcm(key)
+	if err != nil {
+		return nil, err
+	}
+	iv := make([]byte, ivLen)
+	rand.Read(iv)
+	ct := aead.Seal(nil, iv, plaintext, context)
+	return bytes.Join([][]byte{{eciesP384WireVersion}, ephemeralPub, iv, ct}, nil), nil
+}
+
+func eciesP384Parse(wire []byte) (eciesP384Parts, error) {
+	min := 1 + p384PointLen + ivLen + 16
+	if len(wire) < min || wire[0] != eciesP384WireVersion {
+		return eciesP384Parts{}, errors.New("ecies-p384: bad wire")
+	}
+	a := 1 + p384PointLen
+	b := a + ivLen
+	return eciesP384Parts{wire[1:a], wire[a:b], wire[b:]}, nil
 }
 
 func hybridParse(wire []byte) (hybridParts, error) {
@@ -271,7 +343,54 @@ func checkVectors(dir string) error {
 	if err != nil {
 		return err
 	}
-	return expectEqual("hpke plaintext", pt, first.Pt)
+	if err := expectEqual("hpke plaintext", pt, first.Pt); err != nil {
+		return err
+	}
+
+	var ev struct {
+		Inputs struct {
+			SecretKey, PublicKey, Context, Plaintext hexBytes
+		}
+		Intermediates struct{ SsEcdh, Key hexBytes }
+		Output        struct {
+			EphemeralPublicKey, Iv, Ciphertext hexBytes
+		}
+	}
+	if err := readJSON(filepath.Join(dir, "ecies-p384-v1.json"), &ev); err != nil {
+		return err
+	}
+	epriv, err := ecdh.P384().NewPrivateKey(ev.Inputs.SecretKey)
+	if err != nil {
+		return err
+	}
+	if err := expectEqual("ecies-p384 publicKey", epriv.PublicKey().Bytes(), ev.Inputs.PublicKey); err != nil {
+		return err
+	}
+	eph, err := ecdh.P384().NewPublicKey(ev.Output.EphemeralPublicKey)
+	if err != nil {
+		return err
+	}
+	ss, err := epriv.ECDH(eph)
+	if err != nil {
+		return err
+	}
+	if err := expectEqual("ecies-p384 ssEcdh", ss, ev.Intermediates.SsEcdh); err != nil {
+		return err
+	}
+	ekey, err := eciesP384Key(ss, ev.Output.EphemeralPublicKey, ev.Inputs.PublicKey, ev.Inputs.Context)
+	if err != nil {
+		return err
+	}
+	if err := expectEqual("ecies-p384 key", ekey, ev.Intermediates.Key); err != nil {
+		return err
+	}
+	pt, err = eciesP384Open(ev.Inputs.SecretKey, ev.Inputs.Context, eciesP384Parts{
+		ev.Output.EphemeralPublicKey, ev.Output.Iv, ev.Output.Ciphertext,
+	})
+	if err != nil {
+		return err
+	}
+	return expectEqual("ecies-p384 plaintext", pt, ev.Inputs.Plaintext)
 }
 
 type roundtripInput struct {
@@ -291,11 +410,18 @@ type roundtripInput struct {
 		Aad        hexBytes `json:"aad"`
 		Serialized hexBytes `json:"serialized"`
 	} `json:"hpke"`
+	EciesP384 struct {
+		SecretKey  hexBytes `json:"secretKey"`
+		PublicKey  hexBytes `json:"publicKey"`
+		Context    hexBytes `json:"context"`
+		Serialized hexBytes `json:"serialized"`
+	} `json:"eciesP384"`
 }
 
 type roundtripOutput struct {
-	Hybrid hexBytes `json:"hybrid"`
-	Hpke   hexBytes `json:"hpke"`
+	Hybrid    hexBytes `json:"hybrid"`
+	Hpke      hexBytes `json:"hpke"`
+	EciesP384 hexBytes `json:"eciesP384"`
 }
 
 func roundtrip() error {
@@ -323,12 +449,27 @@ func roundtrip() error {
 	if err := expectEqual("hpke plaintext", pt, in.Plaintext); err != nil {
 		return err
 	}
+	e := in.EciesP384
+	eparts, err := eciesP384Parse(e.Serialized)
+	if err != nil {
+		return err
+	}
+	pt, err = eciesP384Open(e.SecretKey, e.Context, eparts)
+	if err != nil {
+		return fmt.Errorf("ecies-p384 open: %w", err)
+	}
+	if err := expectEqual("ecies-p384 plaintext", pt, in.Plaintext); err != nil {
+		return err
+	}
 
 	var out roundtripOutput
 	if out.Hybrid, err = hybridSeal(h.MlKemPublicKey, h.EcdhPublicKey, h.Context, in.Plaintext); err != nil {
 		return err
 	}
 	if out.Hpke, err = hpkeSeal(p.PublicKey, p.Info, p.Aad, in.Plaintext); err != nil {
+		return err
+	}
+	if out.EciesP384, err = eciesP384Seal(e.PublicKey, e.Context, in.Plaintext); err != nil {
 		return err
 	}
 	return json.NewEncoder(os.Stdout).Encode(out)

@@ -245,7 +245,7 @@ describe("constants (export snapshot batch 5 — records 41–44)", () => {
   });
 });
 
-describe("constants (post-quantum: ML-KEM, P-384, hybrid-kem, HPKE)", () => {
+describe("constants (post-quantum: ML-KEM, P-384, hybrid-kem, HPKE, ecies-p384)", () => {
   const expected: Record<string, number | string> = {
     ML_KEM_1024_PUBLIC_KEY_LENGTH: 1568,
     ML_KEM_1024_SECRET_KEY_LENGTH: 3168,
@@ -272,6 +272,11 @@ describe("constants (post-quantum: ML-KEM, P-384, hybrid-kem, HPKE)", () => {
     HYBRID_KEM_WIRE_VERSION: 0x01,
     HYBRID_KEM_SERIALIZED_MIN_LENGTH: 1694,
     HPKE_SERIALIZED_MIN_LENGTH: 1681,
+    ECIES_P384_SUITE: "P384-HKDFSHA384-A256GCM",
+    ECIES_P384_KEY_LENGTH: 32,
+    ECIES_P384_IV_LENGTH: 12,
+    ECIES_P384_WIRE_VERSION: 0x01,
+    ECIES_P384_SERIALIZED_MIN_LENGTH: 126,
     ERROR_ML_KEM_PUBLIC_KEY:
       "ML-KEM-1024: invalid public key (expected 1568 bytes)",
     ERROR_ML_KEM_SECRET_KEY:
@@ -298,6 +303,14 @@ describe("constants (post-quantum: ML-KEM, P-384, hybrid-kem, HPKE)", () => {
       "hpke: encapsulation randomness must be 80 bytes",
     ERROR_HPKE_DECRYPT: "hpke: decryption failed",
     ERROR_HPKE_ENCRYPTED: "hpke: invalid encrypted payload",
+    ERROR_ECIES_P384_PUBLIC_KEY: "ecies-p384: invalid recipient public key",
+    ERROR_ECIES_P384_SECRET_KEY: "ecies-p384: invalid recipient secret key",
+    ERROR_ECIES_P384_CONTEXT:
+      "ecies-p384: context must be a non-empty Uint8Array",
+    ERROR_ECIES_P384_PLAINTEXT: "ecies-p384: plaintext must be a Uint8Array",
+    ERROR_ECIES_P384_IV_LENGTH: "ecies-p384: iv must be 12 bytes",
+    ERROR_ECIES_P384_DECRYPT: "ecies-p384: decryption failed",
+    ERROR_ECIES_P384_ENCRYPTED: "ecies-p384: invalid encrypted payload",
   };
 
   for (const [name, value] of Object.entries(expected)) {

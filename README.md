@@ -4,7 +4,7 @@
 
 [![npm version](https://img.shields.io/npm/v/encloom.svg)](https://www.npmjs.com/package/encloom) [![npm downloads](https://img.shields.io/npm/dm/encloom.svg)](https://www.npmjs.com/package/encloom) [![minified](https://img.shields.io/bundlephobia/min/encloom?label=minified&style=flat)](https://bundlephobia.com/package/encloom) [![minified + gzip](https://img.shields.io/bundlephobia/minzip/encloom?label=minified%20%2B%20gzip&style=flat)](https://bundlephobia.com/package/encloom) [![tree shaking](https://img.shields.io/badge/tree%20shaking-supported-brightgreen?style=flat)](https://bundlephobia.com/package/encloom) [![install size](https://packagephobia.com/badge?p=encloom)](https://packagephobia.com/result?p=encloom) [![License: MIT](https://img.shields.io/npm/l/encloom.svg)](https://github.com/alejandrorodrom/encloom/blob/main/LICENSE) [![GitHub stars](https://img.shields.io/github/stars/alejandrorodrom/encloom.svg)](https://github.com/alejandrorodrom/encloom/stargazers) [![CI](https://github.com/alejandrorodrom/encloom/actions/workflows/ci.yml/badge.svg)](https://github.com/alejandrorodrom/encloom/actions/workflows/ci.yml) [![Coverage Status](https://coveralls.io/repos/github/alejandrorodrom/encloom/badge.svg?branch=main)](https://coveralls.io/github/alejandrorodrom/encloom) [![npm audit](https://github.com/alejandrorodrom/encloom/actions/workflows/npm-audit.yml/badge.svg)](https://github.com/alejandrorodrom/encloom/actions/workflows/npm-audit.yml) [![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat&logo=typescript&logoColor=white)](https://www.typescriptlang.org/) [![Node](https://img.shields.io/badge/node-%3E%3D20.19.0-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 
-> TypeScript/JavaScript cryptographic toolkit: SHA-2 and SHA-3 (incl. Keccak), HMAC, AES-CBC, **AES-GCM**, PBKDF2, secure random, secp256k1 (ECDSA, ECDH, ECIES), and **post-quantum hybrid encryption** (ML-KEM-1024 + P-384, plus HPKE RFC 9180). **Subpath** exports with tree-shaking. Binary I/O uses **`Uint8Array`** (not Node **`Buffer`**, including helper names that say `*Buffer` for enc-utils–style compatibility).
+> TypeScript/JavaScript cryptographic toolkit: SHA-2 and SHA-3 (incl. Keccak), HMAC, AES-CBC, **AES-GCM**, PBKDF2, secure random, secp256k1 (ECDSA, ECDH, ECIES), classical **P-384 ECIES**, and **post-quantum hybrid encryption** (ML-KEM-1024 + P-384, plus HPKE RFC 9180). **Subpath** exports with tree-shaking. Binary I/O uses **`Uint8Array`** (not Node **`Buffer`**, including helper names that say `*Buffer` for enc-utils–style compatibility).
 
 <h2 id="sec-installation">Installation</h2>
 
@@ -18,7 +18,7 @@ Release notes and **breaking changes** are kept in [**CHANGELOG.md**](https://gi
 
 <h2 id="sec-description">Overview</h2>
 
-Subpath entry points: `encloom/<module>`. The package root **`encloom`** re-exports the same symbols, except the post-quantum modules (**`encloom/ml-kem`**, **`encloom/hybrid-kem`**, **`encloom/hpke`**), which are available **only by subpath** so their dependencies stay out of bundles that do not use them. Parameters and results use **`Uint8Array`**. **ECDSA** `sign` / `verify` expect a **message digest** (e.g. SHA-256 output), not raw plaintext.
+Subpath entry points: `encloom/<module>`. The package root **`encloom`** re-exports the same symbols, except the post-quantum modules (**`encloom/ml-kem`**, **`encloom/hybrid-kem`**, **`encloom/hpke`**) and classical P-384 ECIES (**`encloom/ecies-p384`**), which are available **only by subpath** so their dependencies stay out of bundles that do not use them. Parameters and results use **`Uint8Array`**. **ECDSA** `sign` / `verify` expect a **message digest** (e.g. SHA-256 output), not raw plaintext.
 
 <h2 id="sec-contents">Table of contents</h2>
 
@@ -39,6 +39,7 @@ Subpath entry points: `encloom/<module>`. The package root **`encloom`** re-expo
   - [`encloom/ecdsa`](#mod-encloom-ecdsa)
   - [`encloom/ecdh`](#mod-encloom-ecdh)
   - [`encloom/ecies`](#mod-encloom-ecies)
+  - [`encloom/ecies-p384`](#mod-encloom-ecies-p384)
   - [Post-quantum encryption: overview](#sec-pq)
     - [Secret material in key pairs](#sec-pq-key-pairs)
   - [`encloom/ml-kem`](#mod-encloom-ml-kem)
@@ -67,7 +68,7 @@ Symbols exported per import path (types compile-time only). First column → [Mo
 
 | Import path | Exports |
 |-------------|---------|
-| [`encloom`](#sec-imports) | Full public API (aggregate of subpaths), except `ml-kem`, `hybrid-kem` and `hpke` (subpath only). |
+| [`encloom`](#sec-imports) | Full public API (aggregate of subpaths), except `ml-kem`, `hybrid-kem`, `hpke` and `ecies-p384` (subpath only). |
 | [`encloom/random`](#mod-encloom-random) | `randomBytes` |
 | [`encloom/sha2`](#mod-encloom-sha2) | `sha256`, `sha256Sync`, `sha256Utf8Hex`, `sha256Utf8HexSync`, `sha512`, `sha512Sync`, `ripemd160`, `ripemd160Sync` |
 | [`encloom/sha3`](#mod-encloom-sha3) | `sha3`, `keccak256` |
@@ -77,6 +78,7 @@ Symbols exported per import path (types compile-time only). First column → [Mo
 | [`encloom/ecdsa`](#mod-encloom-ecdsa) | `generatePrivate`, `generateKeyPair`, `getPublic`, `getPublicCompressed`, `compress`, `decompress`, `signatureExport`, `sign`, `recover`, `verify` |
 | [`encloom/ecdh`](#mod-encloom-ecdh) | `derive` |
 | [`encloom/ecies`](#mod-encloom-ecies) | `encrypt`, `decrypt`, `encryptSync`, `decryptSync`, `serialize`, `deserialize` |
+| [`encloom/ecies-p384`](#mod-encloom-ecies-p384) | `generateKeyPair`, `encrypt`, `encryptSync`, `decrypt`, `decryptSync`, `serialize`, `deserialize`; types `EciesP384KeyPair`, `EciesP384Encrypted`, `EciesP384EncryptOpts` |
 | [`encloom/ml-kem`](#mod-encloom-ml-kem) | `generateKeyPair`, `encapsulate`, `decapsulate`; types `MlKemKeyPair`, `MlKemEncapsulation` |
 | [`encloom/hybrid-kem`](#mod-encloom-hybrid-kem) | `generateKeyPair`, `encrypt`, `encryptSync`, `decrypt`, `decryptSync`, `serialize`, `deserialize`; types `HybridPublicKey`, `HybridSecretKey`, `HybridKeyPair`, `HybridEncrypted`, `HybridEncryptOpts` |
 | [`encloom/hpke`](#mod-encloom-hpke) | `generateKeyPair`, `encrypt`, `encryptSync`, `decrypt`, `decryptSync`, `serialize`, `deserialize`; types `HpkeKeyPair`, `HpkeEncrypted`, `HpkeEncryptOpts` |
@@ -88,13 +90,15 @@ Symbols exported per import path (types compile-time only). First column → [Mo
 | [`encloom/helpers/byte-conversions`](#mod-helpers-byte-conversions) | Enc-utils–style string/byte helpers: [full list and symbol table](#mod-helpers-byte-conversions) (entire `byte-conversions` source is public) |
 | [`encloom/helpers/validators`](#mod-helpers-validators) | `assert`, `isScalar`, `isValidPrivateKey`, `equalConstTime`, `isValidKeyLength`, `checkPrivateKey`, `checkPublicKey`, `checkMessage` |
 | [`encloom/helpers/util`](#mod-helpers-util) | `isCompressed`, `isDecompressed`, `isPrefixed`, `sanitizePublicKey`, `exportRecoveryParam`, `importRecoveryParam`, `splitSignature`, `joinSignature`, `isValidDERSignature`, `sanitizeRSVSignature` |
-| [`encloom/helpers/types`](#mod-helpers-types) | Types: `Encrypted`, `PreEncryptOpts`, `KeyPair`, `Signature`, `SignResult`, `Pbkdf2Digest`, `Pbkdf2Options`, `Pbkdf2Result`, `AesGcmJsonWire`, `MlKemKeyPair`, `MlKemEncapsulation`, `HybridPublicKey`, `HybridSecretKey`, `HybridKeyPair`, `HybridEncrypted`, `HybridEncryptOpts`, `HpkeKeyPair`, `HpkeEncrypted`, `HpkeEncryptOpts` |
+| [`encloom/helpers/types`](#mod-helpers-types) | Types: `Encrypted`, `PreEncryptOpts`, `KeyPair`, `Signature`, `SignResult`, `Pbkdf2Digest`, `Pbkdf2Options`, `Pbkdf2Result`, `AesGcmJsonWire`, `MlKemKeyPair`, `MlKemEncapsulation`, `HybridPublicKey`, `HybridSecretKey`, `HybridKeyPair`, `HybridEncrypted`, `HybridEncryptOpts`, `HpkeKeyPair`, `HpkeEncrypted`, `HpkeEncryptOpts`, `EciesP384KeyPair`, `EciesP384Encrypted`, `EciesP384EncryptOpts` |
 
 <h4 id="mod-constants-list">Exported constants</h4>
 
 `HEX_ENC`, `UTF8_ENC`, `BINARY_ENC`, `ENCRYPT_OP`, `DECRYPT_OP`, `SIGN_OP`, `VERIFY_OP`, `LENGTH_0`, `LENGTH_1`, `LENGTH_12`, `LENGTH_16`, `LENGTH_32`, `LENGTH_64`, `LENGTH_128`, `LENGTH_256`, `LENGTH_512`, `LENGTH_1024`, `AES_LENGTH`, `HMAC_LENGTH`, `AES_BROWSER_ALGO`, `HMAC_BROWSER_ALGO`, `HMAC_BROWSER`, `SHA256_BROWSER_ALGO`, `SHA512_BROWSER_ALGO`, `AES_NODE_ALGO`, `HMAC_NODE_ALGO`, `SHA256_NODE_ALGO`, `SHA512_NODE_ALGO`, `RIPEMD160_NODE_ALGO`, `PBKDF2_DIGEST_SHA256`, `PBKDF2_DIGEST_SHA512`, `PREFIX_LENGTH`, `KEY_LENGTH`, `IV_LENGTH`, `AES_GCM_NONCE_LENGTH`, `AES_GCM_ENVELOPE_NONCE_MAX_LENGTH`, `AES_GCM_TAG_LENGTH`, `MAC_LENGTH`, `DECOMPRESSED_LENGTH`, `PREFIXED_KEY_LENGTH`, `PREFIXED_DECOMPRESSED_LENGTH`, `ECIES_SERIALIZED_MIN_LENGTH`, `MAX_KEY_LENGTH`, `MAX_MSG_LENGTH`, `PBKDF2_DEFAULT_ITERATIONS`, `PBKDF2_DEFAULT_ITERATIONS_SHA512`, `EMPTY_BUFFER`, `EC_GROUP_ORDER`, `ZERO32`, `ERROR_BAD_MAC`, `ERROR_BAD_SIGNATURE`, `ERROR_BAD_PRIVATE_KEY`, `ERROR_BAD_PUBLIC_KEY`, `ERROR_BAD_EPHEM_PRIVATE_KEY`, `ERROR_ECIES_SERIALIZED_LENGTH`, `ERROR_AES_IV_LENGTH`, `ERROR_AES_KEY_LENGTH`, `ERROR_AES_PKCS7_PADDING`, `ERROR_AES_GCM_KEY_LENGTH`, `ERROR_AES_GCM_NONCE_LENGTH`, `ERROR_AES_GCM_CIPHERTEXT_LENGTH`, `ERROR_EMPTY_MESSAGE`, `ERROR_MESSAGE_TOO_LONG`
 
 Post-quantum: `ML_KEM_1024_PUBLIC_KEY_LENGTH`, `ML_KEM_1024_SECRET_KEY_LENGTH`, `ML_KEM_1024_CIPHERTEXT_LENGTH`, `ML_KEM_SHARED_SECRET_LENGTH`, `ML_KEM_SEED_LENGTH`, `ML_KEM_ENCAPS_MSG_LENGTH`, `P384_SECRET_KEY_LENGTH`, `P384_PUBLIC_KEY_UNCOMPRESSED_LENGTH`, `P384_SHARED_SECRET_LENGTH`, `HYBRID_KEM_SUITE`, `HYBRID_KEM_KEY_LENGTH`, `HYBRID_KEM_IV_LENGTH`, `HPKE_MODE_BASE`, `HPKE_KEM_MLKEM1024_P384`, `HPKE_KDF_HKDF_SHA384`, `HPKE_AEAD_AES_256_GCM`, `HPKE_PUBLIC_KEY_LENGTH`, `HPKE_SECRET_KEY_LENGTH`, `HPKE_ENC_LENGTH`, `HPKE_ENCAPS_RANDOMNESS_LENGTH`, `HPKE_KEY_LENGTH`, `HPKE_NONCE_LENGTH`, `HYBRID_KEM_WIRE_VERSION`, `HYBRID_KEM_SERIALIZED_MIN_LENGTH`, `HPKE_SERIALIZED_MIN_LENGTH`, `ERROR_ML_KEM_PUBLIC_KEY`, `ERROR_ML_KEM_SECRET_KEY`, `ERROR_ML_KEM_CIPHERTEXT_LENGTH`, `ERROR_ML_KEM_SEED_LENGTH`, `ERROR_ML_KEM_ENCAPS_MSG_LENGTH`, `ERROR_HYBRID_KEM_PUBLIC_KEY`, `ERROR_HYBRID_KEM_SECRET_KEY`, `ERROR_HYBRID_KEM_CONTEXT`, `ERROR_HYBRID_KEM_PLAINTEXT`, `ERROR_HYBRID_KEM_IV_LENGTH`, `ERROR_HYBRID_KEM_DECRYPT`, `ERROR_HYBRID_KEM_ENCRYPTED`, `ERROR_HPKE_PUBLIC_KEY`, `ERROR_HPKE_SECRET_KEY`, `ERROR_HPKE_SEED_LENGTH`, `ERROR_HPKE_INPUT`, `ERROR_HPKE_ENCAPS_RANDOMNESS_LENGTH`, `ERROR_HPKE_DECRYPT`, `ERROR_HPKE_ENCRYPTED`
+
+P-384 ECIES: `ECIES_P384_SUITE`, `ECIES_P384_KEY_LENGTH`, `ECIES_P384_IV_LENGTH`, `ECIES_P384_WIRE_VERSION`, `ECIES_P384_SERIALIZED_MIN_LENGTH`, `ERROR_ECIES_P384_PUBLIC_KEY`, `ERROR_ECIES_P384_SECRET_KEY`, `ERROR_ECIES_P384_CONTEXT`, `ERROR_ECIES_P384_PLAINTEXT`, `ERROR_ECIES_P384_IV_LENGTH`, `ERROR_ECIES_P384_DECRYPT`, `ERROR_ECIES_P384_ENCRYPTED`
 
 ---
 
@@ -116,19 +120,20 @@ const { sign } = require("encloom");
 const { decrypt } = require("encloom/ecies");
 ```
 
-**Post-quantum modules (subpath only)**
+**Post-quantum and P-384 ECIES modules (subpath only)**
 
 ```ts
 import { encrypt, decrypt } from "encloom/hybrid-kem";
 import * as hpke from "encloom/hpke";
 import { encapsulate } from "encloom/ml-kem";
+import { encrypt as encryptP384 } from "encloom/ecies-p384";
 ```
 
 Allowed paths match the “Import path” column in [Quick reference](#sec-reference).
 
-**Post-quantum types and constants.** The PQ *functions* are subpath-only, but their types (`MlKemKeyPair`, `HybridEncrypted`, `HpkeEncrypted`, …) live in `encloom/helpers/types` and their constants (`ML_KEM_1024_*`, `HYBRID_KEM_SUITE`, `HPKE_*`, `ERROR_HYBRID_KEM_*`, `ERROR_HPKE_*`, …) in `encloom/constants`; both are also re-exported from the package root. Each PQ module re-exports its own types too (`import type { HybridPublicKey } from "encloom/hybrid-kem"`).
+**Post-quantum and P-384 ECIES types and constants.** The PQ and `ecies-p384` *functions* are subpath-only, but their types (`MlKemKeyPair`, `HybridEncrypted`, `HpkeEncrypted`, `EciesP384Encrypted`, …) live in `encloom/helpers/types` and their constants (`ML_KEM_1024_*`, `HYBRID_KEM_SUITE`, `HPKE_*`, `ECIES_P384_*`, `ERROR_HYBRID_KEM_*`, `ERROR_HPKE_*`, `ERROR_ECIES_P384_*`, …) in `encloom/constants`; both are also re-exported from the package root. Each of those modules re-exports its own types too (`import type { HybridPublicKey } from "encloom/hybrid-kem"`).
 
-**Runtimes.** The PQ modules are pure JavaScript (`@noble/*`) and use only `Uint8Array` and `globalThis.crypto.getRandomValues`, so they run in Node.js `>= 20.19`, modern browsers, Deno, Bun and edge runtimes (Cloudflare Workers, Vercel Edge). They are exercised in CI on Node.js only; test the other runtimes you ship to.
+**Runtimes.** The PQ modules and `encloom/ecies-p384` are pure JavaScript (`@noble/*`) and use only `Uint8Array` and `globalThis.crypto.getRandomValues`, so they run in Node.js `>= 20.19`, modern browsers, Deno, Bun and edge runtimes (Cloudflare Workers, Vercel Edge). They are exercised in CI on Node.js only; test the other runtimes you ship to.
 
 ---
 
@@ -511,17 +516,181 @@ const out = await decrypt(alice.privateKey, deserialize(wire));
 bufferToUtf8(out);
 ```
 
-`encloom/ecies` stays as is in 2.2: same API, same wire. For quantum-resistant encryption see [Post-quantum encryption](#sec-pq) and [Migrating from `encloom/ecies`](#sec-pq-migration).
+`encloom/ecies` stays as is: same API, same wire. If the other side cannot run ML-KEM-1024 yet, use classical P-384 in [`encloom/ecies-p384`](#mod-encloom-ecies-p384). For quantum-resistant encryption see [Post-quantum encryption](#sec-pq) and [Migrating from `encloom/ecies`](#sec-pq-migration).
+
+<h3 id="mod-encloom-ecies-p384"><code>encloom/ecies-p384</code></h3>
+
+**Description.** Classical public-key encryption on **secp384r1 (P-384)** with the fixed suite **`P384-HKDFSHA384-A256GCM`** (`ECIES_P384_SUITE`): ECDH P-384, HKDF-SHA-384, AES-256-GCM. Use it when the peer cannot yet run [`encloom/hybrid-kem`](#mod-encloom-hybrid-kem) or [`encloom/hpke`](#mod-encloom-hpke). Prefer those two when ML-KEM-1024 is available: P-384 alone is **not** quantum-resistant. A backend without encloom only needs P-384 ECDH, HKDF-SHA-384 and AES-256-GCM (`node:crypto`, Go `crypto/ecdh` + `crypto/hkdf`, Java, .NET, Python).
+
+| Function | Input | Output |
+|----------|-------|--------|
+| `generateKeyPair` | — | `{ publicKey (97), secretKey (48) }`; `secretKey` is [non-enumerable](#sec-pq-key-pairs) |
+| `encrypt` / `encryptSync` | `recipientPublicKey` (97), `plaintext`, `context` (non-empty), optional test-only `Partial<EciesP384EncryptOpts>` | `EciesP384Encrypted` |
+| `decrypt` / `decryptSync` | `secretKey` (48), `encrypted`, `context` | plaintext |
+| `serialize` / `deserialize` | `EciesP384Encrypted` ↔ bytes | `version (0x01) ‖ ephemeralPublicKey (97) ‖ iv (12) ‖ ciphertext` |
+
+`publicKey` and `ephemeralPublicKey` are uncompressed P-384 points (`0x04 ‖ X ‖ Y`).
+
+**Construction (byte-exact).** Encrypt to `publicKey` with `context`:
+
+1. Generate an ephemeral P-384 key pair; `ephemeralPublicKey` = uncompressed point (97 bytes).
+2. `ssEcdh` = ECDH(ephemeral secret, `publicKey`) = **X coordinate** of the shared point, 48 bytes big-endian (what JCA `KeyAgreement`, .NET `DeriveRawSecretAgreement`, Go `crypto/ecdh` and Node `computeSecret` return).
+3. `ikm = ssEcdh ‖ ephemeralPublicKey ‖ publicKey` (48 + 97 + 97 bytes; `publicKey` is the **recipient's** uncompressed P-384 key).
+4. `key = HKDF-SHA-384(ikm, salt = UTF-8("P384-HKDFSHA384-A256GCM"), info = context, L = 32)`. The salt is the 23-byte ASCII suite name (`ECIES_P384_SUITE`).
+5. `iv` = 12 random bytes; `ciphertext = AES-256-GCM(key, iv, plaintext, aad = context)` with the 16-byte tag appended.
+
+Decrypt recomputes `ssEcdh` with `secretKey` and `ephemeralPublicKey`, derives the recipient `publicKey` from `secretKey`, then steps 3–5 in reverse. Binding the ephemeral key and the recipient public key into the KDF input follows the same key-binding idea as `hybrid-kem`. `context` is bound as HKDF `info` and as GCM AAD, so put protocol, version and `keyId` in it.
+
+**Validation.** `encrypt` rejects a malformed recipient key (wrong size, compressed or off-curve point, `null` / `undefined`) and an empty `context`. `decrypt` rejects a malformed secret key and an empty `context`; every problem with the payload (including a `null` / non-object payload) or a wrong `context` raises the same `ERROR_ECIES_P384_DECRYPT`. Intermediate secrets and the ephemeral key are zeroized after use.
+
+**Example: generate and publish keys (server side)**
+
+```ts
+import { generateKeyPair } from "encloom/ecies-p384";
+import { bufferToBase64 } from "encloom/helpers/encoding";
+
+const { publicKey, secretKey } = generateKeyPair();
+// Store secretKey (48 bytes) securely (KMS, vault, …).
+const published = {
+  keyId: "2026-12",
+  alg: "P384-HKDFSHA384-A256GCM",
+  publicKey: bufferToBase64(publicKey),
+};
+```
+
+**Example: encrypt (client side)**
+
+```ts
+import { encrypt } from "encloom/ecies-p384";
+import { base64ToBuffer, bufferToBase64, utf8ToBuffer } from "encloom/helpers/encoding";
+
+declare const published: { keyId: string; publicKey: string };
+
+const context = utf8ToBuffer(`example.com/login/v1/${published.keyId}`);
+const enc = await encrypt(
+  base64ToBuffer(published.publicKey),
+  utf8ToBuffer(JSON.stringify({ user: "ana", password: "…" })),
+  context,
+);
+const body = {
+  keyId: published.keyId,
+  ephemeralPublicKey: bufferToBase64(enc.ephemeralPublicKey),
+  iv: bufferToBase64(enc.iv),
+  ciphertext: bufferToBase64(enc.ciphertext),
+};
+```
+
+**Example: decrypt (server side, with encloom)**
+
+```ts
+import { decrypt } from "encloom/ecies-p384";
+import { base64ToBuffer, bufferToUtf8, utf8ToBuffer } from "encloom/helpers/encoding";
+
+declare const secretKey: Uint8Array; // 48 bytes, from KMS/vault
+declare const body: {
+  keyId: string;
+  ephemeralPublicKey: string;
+  iv: string;
+  ciphertext: string;
+};
+
+const plaintext = await decrypt(
+  secretKey,
+  {
+    ephemeralPublicKey: base64ToBuffer(body.ephemeralPublicKey),
+    iv: base64ToBuffer(body.iv),
+    ciphertext: base64ToBuffer(body.ciphertext),
+  },
+  utf8ToBuffer(`example.com/login/v1/${body.keyId}`),
+); // throws ERROR_ECIES_P384_DECRYPT on any tampering → answer with a generic 4xx
+const credentials = JSON.parse(bufferToUtf8(plaintext));
+```
+
+**Sync variants.** `encryptSync` / `decryptSync` take the same arguments and return values directly.
+
+**Optional binary format.** `serialize(encrypted)` returns `0x01 ‖ ephemeralPublicKey ‖ iv ‖ ciphertext` (126 + plaintext length bytes). `deserialize(bytes)` copies the fields and rejects a short buffer or unknown version with `ERROR_ECIES_P384_DECRYPT`.
+
+```ts
+import { encrypt, decrypt, serialize, deserialize } from "encloom/ecies-p384";
+import { utf8ToBuffer } from "encloom/helpers/encoding";
+
+declare const recipient: Uint8Array;
+declare const secretKey: Uint8Array;
+const context = utf8ToBuffer("example.com/files/v1/2026-12");
+
+const wire = serialize(await encrypt(recipient, utf8ToBuffer("hello"), context));
+const plaintext = await decrypt(secretKey, deserialize(wire), context);
+```
+
+**Example: a backend without encloom (Node.js)** — only `node:crypto`. The same steps map 1:1 to Java, Go, .NET or Python.
+
+```ts
+import { createCipheriv, createDecipheriv, createECDH, hkdfSync, randomBytes } from "node:crypto";
+
+function deriveEciesP384Key(
+  ssEcdh: Uint8Array,
+  ephemeralPublicKey: Uint8Array,
+  recipientPublicKey: Uint8Array,
+  context: Uint8Array,
+): Buffer {
+  const ikm = Buffer.concat([ssEcdh, ephemeralPublicKey, recipientPublicKey]);
+  const salt = Buffer.from("P384-HKDFSHA384-A256GCM", "utf8");
+  return Buffer.from(hkdfSync("sha384", ikm, salt, context, 32));
+}
+
+function eciesP384Encrypt(
+  recipientPublicKey: Uint8Array, // 97 bytes, uncompressed
+  plaintext: Uint8Array,
+  context: Uint8Array,
+): { ephemeralPublicKey: Uint8Array; iv: Uint8Array; ciphertext: Uint8Array } {
+  const ephemeral = createECDH("secp384r1");
+  ephemeral.generateKeys();
+  const ephemeralPublicKey = ephemeral.getPublicKey(null, "uncompressed");
+  const ssEcdh = ephemeral.computeSecret(recipientPublicKey); // 48-byte X
+  const key = deriveEciesP384Key(ssEcdh, ephemeralPublicKey, recipientPublicKey, context);
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", key, iv);
+  cipher.setAAD(context);
+  const body = Buffer.concat([cipher.update(plaintext), cipher.final()]);
+  return {
+    ephemeralPublicKey: new Uint8Array(ephemeralPublicKey),
+    iv: new Uint8Array(iv),
+    ciphertext: new Uint8Array(Buffer.concat([body, cipher.getAuthTag()])),
+  };
+}
+
+function eciesP384Decrypt(
+  secretKey: Uint8Array, // 48 bytes
+  enc: { ephemeralPublicKey: Uint8Array; iv: Uint8Array; ciphertext: Uint8Array },
+  context: Uint8Array,
+): Uint8Array {
+  const ecdh = createECDH("secp384r1");
+  ecdh.setPrivateKey(secretKey);
+  const ssEcdh = ecdh.computeSecret(enc.ephemeralPublicKey); // 48-byte X
+  const recipientPublicKey = ecdh.getPublicKey(null, "uncompressed"); // 97 bytes
+  const key = deriveEciesP384Key(ssEcdh, enc.ephemeralPublicKey, recipientPublicKey, context);
+  const decipher = createDecipheriv("aes-256-gcm", key, enc.iv);
+  decipher.setAAD(context);
+  decipher.setAuthTag(enc.ciphertext.subarray(-16));
+  return Buffer.concat([
+    decipher.update(enc.ciphertext.subarray(0, -16)),
+    decipher.final(),
+  ]);
+}
+```
+
+Validate your implementation against [`tests/vectors/ecies-p384-v1.json`](https://github.com/alejandrorodrom/encloom/blob/main/tests/vectors/ecies-p384-v1.json): from `inputs` you must obtain the `intermediates` and `output` exactly.
 
 <h3 id="sec-pq">Post-quantum encryption: overview</h3>
 
-ECIES on secp256k1 is broken by a large quantum computer ("harvest now, decrypt later"). encloom 2.2 adds three **subpath-only** modules built on **ML-KEM-1024** (NIST FIPS 203) combined with **ECDH P-384**, the CNSA 2.0 pairing. Data stays safe as long as **either** ML-KEM-1024 **or** P-384 holds.
+ECIES on secp256k1 is broken by a large quantum computer ("harvest now, decrypt later"). encloom 2.2 adds three **subpath-only** modules built on **ML-KEM-1024** (NIST FIPS 203) combined with **ECDH P-384**, the CNSA 2.0 pairing. Data stays safe as long as **either** ML-KEM-1024 **or** P-384 holds. If the peer cannot run ML-KEM yet, [`encloom/ecies-p384`](#mod-encloom-ecies-p384) is a classical P-384 bridge (~192-bit); it is still exposed to harvest-now-decrypt-later.
 
 | Module | Use it when | Interoperates with |
 |--------|-------------|--------------------|
 | [`encloom/hybrid-kem`](#mod-encloom-hybrid-kem) | You want the simplest way to encrypt to a server/peer and you control both sides, or the other side can follow a short, byte-exact recipe. | Any language with ML-KEM-1024, P-384 ECDH, HKDF-SHA-384 and AES-256-GCM (Java/BouncyCastle, Go `crypto/mlkem` + `crypto/ecdh`, .NET, Node `node:crypto` + an ML-KEM library, …). |
 | [`encloom/hpke`](#mod-encloom-hpke) | You want a standard construction (HPKE, RFC 9180) so the other side can use an HPKE library instead of a custom recipe. | Any RFC 9180 implementation that supports KEM `MLKEM1024-P384` (`0x0051`). |
 | [`encloom/ml-kem`](#mod-encloom-ml-kem) | You are building your own protocol and need the raw KEM primitive. | Any FIPS 203 ML-KEM-1024 implementation. |
+| [`encloom/ecies-p384`](#mod-encloom-ecies-p384) | ML-KEM is not available yet on one side, and you still want a modern classical suite (P-384 + AES-GCM) instead of secp256k1 ECIES. | Any language with P-384 ECDH, HKDF-SHA-384 and AES-256-GCM. Not quantum-resistant. |
 
 **Fixed vs. application-chosen parameters.** Algorithms, key sizes, KDF, AEAD and byte layouts are **fixed** by each suite; there are no knobs that could weaken them. Your application chooses:
 
@@ -551,13 +720,14 @@ ECIES on secp256k1 is broken by a large quantum computer ("harvest now, decrypt 
 
 <h4 id="sec-pq-key-pairs">Secret material in key pairs</h4>
 
-`generateKeyPair` in `encloom/ml-kem`, `encloom/hybrid-kem` and `encloom/hpke` returns one object with both halves. The secret fields are defined as **non-enumerable, read-only** own properties, the public field is read-only, and the pair implements `toJSON()` plus Node's `util.inspect.custom` so both return only the public half. The usual ways an object leaks by accident therefore only see `publicKey`:
+`generateKeyPair` in `encloom/ml-kem`, `encloom/hybrid-kem`, `encloom/hpke` and `encloom/ecies-p384` returns one object with both halves. The secret fields are defined as **non-enumerable, read-only** own properties, the public field is read-only, and the pair implements `toJSON()` plus Node's `util.inspect.custom` so both return only the public half. The usual ways an object leaks by accident therefore only see `publicKey`:
 
 | Module | Visible (enumerable) | Hidden (non-enumerable) |
 |--------|----------------------|-------------------------|
 | `encloom/ml-kem` | `publicKey` | `secretKey`, `seed` |
 | `encloom/hybrid-kem` | `publicKey` | `secretKey`, `mlKemSeed` |
 | `encloom/hpke` | `publicKey` | `secretKey` |
+| `encloom/ecies-p384` | `publicKey` | `secretKey` |
 
 Hidden fields are skipped by `JSON.stringify` (via `toJSON`), `console.log` / `util.inspect` in Node.js (including `{ showHidden: true }`), `Object.keys` / `Object.entries`, object spread (`{ ...pair }`), `Object.assign` and `structuredClone` / `postMessage` / IndexedDB. Reading them by name or by destructuring works as before. Assigning to `pair.secretKey`, `pair.seed` or `pair.publicKey` throws a `TypeError`. The TypeScript types stay the same except for an optional `toJSON?()` on the key-pair interfaces.
 
@@ -613,9 +783,9 @@ worker.postMessage({ publicKey, secretKey }); // explicit: both fields arrive
 
 **Limits.** This is a guard against accidents, not access control. Anyone holding the object can read the secret by name, and `Object.getOwnPropertyNames`, `Reflect.ownKeys` and browser DevTools (when you expand the object) still list hidden fields. The bytes inside each `Uint8Array` stay mutable, so `pair.secretKey.fill(0)` still wipes them. Once you extract `pair.secretKey`, it is a plain `Uint8Array` (or, in `hybrid-kem`, a plain object): `JSON.stringify(pair.secretKey)` serializes every byte. Keep secret fields out of logs, error reports and responses.
 
-**Test vectors.** [`tests/vectors/hybrid-kem-v1.json`](https://github.com/alejandrorodrom/encloom/blob/main/tests/vectors/hybrid-kem-v1.json) (inputs, intermediates `ssKem` / `ssEcdh` / `salt` / `key`, and outputs; the intermediates are cross-checked against `node:crypto` and the Go standard library), [`tests/vectors/hpke-mlkem1024-p384.json`](https://github.com/alejandrorodrom/encloom/blob/main/tests/vectors/hpke-mlkem1024-p384.json) (copied from `draft-ietf-hpke-pq-05`, Appendix A.6) and [`tests/vectors/ml-kem-1024-acvp.json`](https://github.com/alejandrorodrom/encloom/blob/main/tests/vectors/ml-kem-1024-acvp.json) (a subset of the official NIST ACVP FIPS 203 vectors for ML-KEM-1024: `keyGen`, `encapsulation`, `decapsulation` including implicit rejection, and key checks). The files ship in the npm package under `tests/vectors/`. Run them in your backend to confirm interoperability before shipping.
+**Test vectors.** [`tests/vectors/hybrid-kem-v1.json`](https://github.com/alejandrorodrom/encloom/blob/main/tests/vectors/hybrid-kem-v1.json) (inputs, intermediates `ssKem` / `ssEcdh` / `salt` / `key`, and outputs; the intermediates are cross-checked against `node:crypto` and the Go standard library), [`tests/vectors/hpke-mlkem1024-p384.json`](https://github.com/alejandrorodrom/encloom/blob/main/tests/vectors/hpke-mlkem1024-p384.json) (copied from `draft-ietf-hpke-pq-05`, Appendix A.6), [`tests/vectors/ecies-p384-v1.json`](https://github.com/alejandrorodrom/encloom/blob/main/tests/vectors/ecies-p384-v1.json) (classical P-384 ECIES; same `node:crypto` / Go checks) and [`tests/vectors/ml-kem-1024-acvp.json`](https://github.com/alejandrorodrom/encloom/blob/main/tests/vectors/ml-kem-1024-acvp.json) (a subset of the official NIST ACVP FIPS 203 vectors for ML-KEM-1024: `keyGen`, `encapsulation`, `decapsulation` including implicit rejection, and key checks). The files ship in the npm package under `tests/vectors/`. Run them in your backend to confirm interoperability before shipping.
 
-**Independent implementation (Go).** [`tests/interop/go`](https://github.com/alejandrorodrom/encloom/blob/main/tests/interop/go/main.go) re-implements `hybrid-kem` and opens `hpke` with **only the Go standard library** (`crypto/mlkem`, `crypto/ecdh`, `crypto/hkdf`, `crypto/hpke`, Go ≥ 1.26). CI checks both vectors with it and runs a live round trip in both directions (encloom → Go and Go → encloom) through `serialize` / `deserialize`. It doubles as a reference backend.
+**Independent implementation (Go).** [`tests/interop/go`](https://github.com/alejandrorodrom/encloom/blob/main/tests/interop/go/main.go) re-implements `hybrid-kem` and `ecies-p384` and opens `hpke` with **only the Go standard library** (`crypto/mlkem`, `crypto/ecdh`, `crypto/hkdf`, `crypto/hpke`, Go ≥ 1.26). CI checks the vectors with it and runs a live round trip in both directions (encloom → Go and Go → encloom) through `serialize` / `deserialize`. It doubles as a reference backend.
 
 <h3 id="mod-encloom-ml-kem"><code>encloom/ml-kem</code></h3>
 
@@ -924,25 +1094,25 @@ Validate against [`tests/vectors/hpke-mlkem1024-p384.json`](https://github.com/a
 
 <h3 id="sec-pq-migration">Migrating from <code>encloom/ecies</code></h3>
 
-`encloom/ecies` keeps working unchanged; migrate at your own pace. Pick **`hybrid-kem`** if you want the smallest moving parts, **`hpke`** if the other side prefers a standard library.
+`encloom/ecies` keeps working unchanged; migrate at your own pace. Pick **`hybrid-kem`** if you want the smallest moving parts, **`hpke`** if the other side prefers a standard library. If ML-KEM-1024 is not available yet, **`ecies-p384`** is the classical P-384 step; switch to hybrid or HPKE as soon as both sides can.
 
-| | `encloom/ecies` | `encloom/hybrid-kem` | `encloom/hpke` |
-|---|---|---|---|
-| Quantum-resistant | No | Yes (ML-KEM-1024 + P-384) | Yes (ML-KEM-1024 + P-384) |
-| Curve | secp256k1 | P-384 | P-384 (inside the KEM) |
-| KDF / cipher | SHA-512 → AES-256-CBC + HMAC-SHA-256 | HKDF-SHA-384 → AES-256-GCM | HPKE key schedule (HKDF-SHA-384) → AES-256-GCM |
-| Context binding | none | `context` (required) | `context` (`info`) + optional `aad` |
-| Public key | 65 bytes | 1568 + 97 bytes | 1665 bytes |
-| Overhead per message | 16 + 33 + 32 = 81 bytes serialized (+ 1–16 bytes CBC padding; 97 bytes for an empty message) | 1693 bytes (1694 serialized) | 1681 bytes (same serialized) |
-| Built-in wire format | `serialize` / `deserialize` | optional `serialize` / `deserialize` (versioned) | optional `serialize` / `deserialize` (`enc ‖ ciphertext`) |
+| | `encloom/ecies` | `encloom/ecies-p384` | `encloom/hybrid-kem` | `encloom/hpke` |
+|---|---|---|---|---|
+| Quantum-resistant | No | No (classical P-384, ~192-bit) | Yes (ML-KEM-1024 + P-384) | Yes (ML-KEM-1024 + P-384) |
+| Curve | secp256k1 | P-384 | P-384 | P-384 (inside the KEM) |
+| KDF / cipher | SHA-512 → AES-256-CBC + HMAC-SHA-256 | HKDF-SHA-384 → AES-256-GCM | HKDF-SHA-384 → AES-256-GCM | HPKE key schedule (HKDF-SHA-384) → AES-256-GCM |
+| Context binding | none | `context` (required) | `context` (required) | `context` (`info`) + optional `aad` |
+| Public key | 65 bytes | 97 bytes | 1568 + 97 bytes | 1665 bytes |
+| Overhead per message | 16 + 33 + 32 = 81 bytes serialized (+ 1–16 bytes CBC padding; 97 bytes for an empty message) | 97 + 12 + 16 = 125 bytes (126 serialized) | 1693 bytes (1694 serialized) | 1681 bytes (same serialized) |
+| Built-in wire format | `serialize` / `deserialize` | optional `serialize` / `deserialize` (versioned) | optional `serialize` / `deserialize` (versioned) | optional `serialize` / `deserialize` (`enc ‖ ciphertext`) |
 
 **Steps.**
 
 1. **Recipient (usually the server):** generate a new key pair with the new module next to the existing secp256k1 key. Keep both.
-2. **Publish** the new public key with an id and a version marker (e.g. `{ keyId, alg: "MLKEM1024-P384-HKDFSHA384-A256GCM" }` or `alg: "hpke-0x0051-0x0002-0x0002"`). Never reuse a `keyId`.
+2. **Publish** the new public key with an id and a version marker (e.g. `{ keyId, alg: "P384-HKDFSHA384-A256GCM" }`, `{ keyId, alg: "MLKEM1024-P384-HKDFSHA384-A256GCM" }` or `alg: "hpke-0x0051-0x0002-0x0002"`). Never reuse a `keyId`.
 3. **Pick a `context`** per purpose and version, e.g. `example.com/login/v2/<keyId>`. Both sides build the same bytes; include the payload version and `keyId` so a ciphertext cannot be relabelled as another version or key.
 4. **Version the payload** (a field like `v: 2`, a header, or a different endpoint) so the recipient knows which decryptor to call.
-5. **Sender:** switch from `encrypt(publicKey, msg)` of `encloom/ecies` to `encrypt(recipient, msg, context)` of `encloom/hybrid-kem` (or `encrypt(publicKey, msg, context)` of `encloom/hpke`), and encode the returned fields.
+5. **Sender:** switch from `encrypt(publicKey, msg)` of `encloom/ecies` to `encrypt(publicKey, msg, context)` of `encloom/ecies-p384`, `encrypt(recipient, msg, context)` of `encloom/hybrid-kem`, or `encrypt(publicKey, msg, context)` of `encloom/hpke`, and encode the returned fields.
 6. **Recipient:** accept both versions during the transition; reject unknown versions with the same generic error.
 7. **Retire ECIES** once old clients are gone: stop accepting `v: 1`, then destroy the secp256k1 key.
 8. **Data at rest:** ECIES ciphertexts you have *stored* stay readable only with the secp256k1 key and stay exposed to "harvest now, decrypt later". Either re-encrypt them (decrypt with ECIES, encrypt with the new module, replace the record) or keep the secp256k1 key, restricted to decrypting legacy records, until the last one is re-encrypted or deleted. Do not destroy the key while stored `v: 1` data still matters.

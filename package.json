@@ -1,7 +1,7 @@
 {
   "name": "encloom",
-  "version": "2.3.0",
-  "description": "TypeScript/JavaScript cryptographic toolkit: SHA-2 and SHA-3 (incl. Keccak), HMAC, AES-CBC, AES-GCM, PBKDF2, secure random, secp256k1 (ECDSA, ECDH, ECIES), and post-quantum hybrid encryption (ML-KEM-1024 + P-384, HPKE). Subpath exports with tree-shaking; APIs use Uint8Array.",
+  "version": "2.4.0",
+  "description": "TypeScript/JavaScript cryptographic toolkit: SHA-2 and SHA-3 (incl. Keccak), HMAC, AES-CBC, AES-GCM, PBKDF2, secure random, secp256k1 (ECDSA, ECDH, ECIES), classical P-384 ECIES, and post-quantum hybrid encryption (ML-KEM-1024 + P-384, HPKE). Subpath exports with tree-shaking; APIs use Uint8Array.",
   "engines": {
     "node": ">=20.19.0"
   },
@@ -164,6 +164,17 @@
         "default": "./dist/ecies.js"
       }
     },
+    "./ecies-p384": {
+      "types": "./dist/ecies-p384.d.ts",
+      "import": {
+        "types": "./dist/ecies-p384.d.mts",
+        "default": "./dist/ecies-p384.mjs"
+      },
+      "require": {
+        "types": "./dist/ecies-p384.d.ts",
+        "default": "./dist/ecies-p384.js"
+      }
+    },
     "./ml-kem": {
       "types": "./dist/ml-kem.d.ts",
       "import": {
@@ -294,6 +305,9 @@
       "ecies": [
         "./dist/ecies.d.ts"
       ],
+      "ecies-p384": [
+        "./dist/ecies-p384.d.ts"
+      ],
       "ml-kem": [
         "./dist/ml-kem.d.ts"
       ],
@@ -338,6 +352,7 @@
     "ecdh",
     "ecdsa",
     "ecies",
+    "ecies-p384",
     "post-quantum",
     "pqc",
     "ml-kem",

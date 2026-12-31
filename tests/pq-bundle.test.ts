@@ -19,6 +19,12 @@ const ROOT_BUNDLES = ["index", "ecies"].flatMap((name) => [
   `${name}.js`,
 ]);
 const FORBIDDEN_IN_ROOT = ["@noble/post-quantum", "@noble/curves"];
+const ECIES_P384_BUNDLES = ["ecies-p384.mjs", "ecies-p384.js"];
+const ECIES_P384_ALLOWED = [
+  "@noble/ciphers/",
+  "@noble/curves/",
+  "@noble/hashes/",
+];
 
 function importedSpecifiers(code: string): string[] {
   const pattern =
@@ -28,7 +34,7 @@ function importedSpecifiers(code: string): string[] {
 
 describe("post-quantum bundles stay isolated (dist/)", () => {
   it("dist/ has been built (run `npm run build` before `npm test`)", () => {
-    for (const file of [...BUNDLES, ...ROOT_BUNDLES]) {
+    for (const file of [...BUNDLES, ...ROOT_BUNDLES, ...ECIES_P384_BUNDLES]) {
       expect(existsSync(new URL(file, distUrl)), `missing dist/${file}`).toBe(true);
     }
   });
@@ -60,6 +66,22 @@ describe("post-quantum bundles stay isolated (dist/)", () => {
       }
       expect(code).not.toContain("@noble/secp256k1");
       expect(code).not.toContain("Bad MAC");
+    });
+  }
+
+  for (const file of ECIES_P384_BUNDLES) {
+    it(`${file} only imports @noble curves/hashes/ciphers`, () => {
+      const code = readFileSync(new URL(file, distUrl), "utf8");
+      const specifiers = importedSpecifiers(code);
+      expect(specifiers.length).toBeGreaterThan(0);
+      for (const specifier of specifiers) {
+        expect(
+          ECIES_P384_ALLOWED.some((prefix) => specifier.startsWith(prefix)),
+          `${file} imports ${specifier}`,
+        ).toBe(true);
+      }
+      expect(code).not.toContain("@noble/post-quantum");
+      expect(code).not.toContain("@noble/secp256k1");
     });
   }
 });

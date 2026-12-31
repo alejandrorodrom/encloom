@@ -2,6 +2,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { utf8ToBuffer } from "../src/helpers/encoding.js";
+import * as eciesP384 from "../src/ecies-p384.js";
 import * as hpke from "../src/hpke.js";
 import * as hybridKem from "../src/hybrid-kem.js";
 
@@ -32,7 +33,7 @@ describe("Go standard library interop (tests/interop/go)", () => {
   });
 
   describe.skipIf(!hasGo)("with go", () => {
-    it("Go reproduces the hybrid-kem and HPKE vectors", () => {
+    it("Go reproduces the hybrid-kem, HPKE and ecies-p384 vectors", () => {
       expect(go(["vectors", vectorsDir]).trim()).toBe("ok");
     }, 120_000);
 
@@ -52,6 +53,12 @@ describe("Go standard library interop (tests/interop/go)", () => {
         hpke.encryptSync(hpkeKeys.publicKey, plaintext, info, aad),
       );
 
+      const eciesKeys = eciesP384.generateKeyPair();
+      const eciesContext = utf8ToBuffer("example.com/interop/p384/k1");
+      const eciesWire = eciesP384.serialize(
+        eciesP384.encryptSync(eciesKeys.publicKey, plaintext, eciesContext),
+      );
+
       const input = JSON.stringify({
         plaintext: hex(plaintext),
         hybrid: {
@@ -69,10 +76,17 @@ describe("Go standard library interop (tests/interop/go)", () => {
           aad: hex(aad),
           serialized: hex(hpkeWire),
         },
+        eciesP384: {
+          secretKey: hex(eciesKeys.secretKey),
+          publicKey: hex(eciesKeys.publicKey),
+          context: hex(eciesContext),
+          serialized: hex(eciesWire),
+        },
       });
       const output = JSON.parse(go(["roundtrip"], input)) as {
         hybrid: string;
         hpke: string;
+        eciesP384: string;
       };
 
       const fromGoHybrid = hybridKem.deserialize(u8(output.hybrid));
@@ -83,6 +97,10 @@ describe("Go standard library interop (tests/interop/go)", () => {
       expect(hpke.decryptSync(hpkeKeys.secretKey, fromGoHpke, info, aad)).toEqual(
         plaintext,
       );
+      const fromGoEcies = eciesP384.deserialize(u8(output.eciesP384));
+      expect(
+        eciesP384.decryptSync(eciesKeys.secretKey, fromGoEcies, eciesContext),
+      ).toEqual(plaintext);
     }, 120_000);
   });
 });

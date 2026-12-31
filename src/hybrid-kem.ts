@@ -1,5 +1,4 @@
 import { gcm } from "@noble/ciphers/aes.js";
-import { p384 } from "@noble/curves/nist.js";
 import { hkdf } from "@noble/hashes/hkdf.js";
 import { sha384 } from "@noble/hashes/sha2.js";
 import { ml_kem1024 } from "@noble/post-quantum/ml-kem.js";
@@ -26,7 +25,6 @@ import {
   ML_KEM_ENCAPS_MSG_LENGTH,
   ML_KEM_SEED_LENGTH,
   P384_PUBLIC_KEY_UNCOMPRESSED_LENGTH,
-  P384_SECRET_KEY_LENGTH,
 } from "./constants";
 import { concatBuffers, utf8ToBuffer } from "./helpers/encoding";
 import type {
@@ -38,6 +36,13 @@ import type {
 } from "./helpers/types";
 import { assert } from "./helpers/validators";
 import { isBytesOfLength, wipe } from "./internal/bytes";
+import {
+  ecdhX,
+  isP384SecretKey,
+  isUncompressedP384Point,
+  p384PublicKey,
+  randomP384SecretKey,
+} from "./internal/p384";
 import { attachSecrets } from "./internal/secrets";
 import { randomBytes } from "./random";
 
@@ -49,28 +54,11 @@ export type {
   HybridSecretKey,
 } from "./helpers/types";
 
-const UNCOMPRESSED_POINT_PREFIX = 0x04;
-
 /** HKDF salt: domain-separates this suite's KDF from any other use of the same IKM/info. */
 const HKDF_SALT = /* @__PURE__ */ utf8ToBuffer(HYBRID_KEM_SUITE);
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object";
-}
-
-function isUncompressedP384Point(value: unknown): value is Uint8Array {
-  return (
-    isBytesOfLength(value, P384_PUBLIC_KEY_UNCOMPRESSED_LENGTH) &&
-    value[0] === UNCOMPRESSED_POINT_PREFIX &&
-    p384.utils.isValidPublicKey(value, false)
-  );
-}
-
-function isP384SecretKey(value: unknown): value is Uint8Array {
-  return (
-    isBytesOfLength(value, P384_SECRET_KEY_LENGTH) &&
-    p384.utils.isValidSecretKey(value)
-  );
 }
 
 function assertPublicKey(recipient: HybridPublicKey): void {
@@ -109,14 +97,6 @@ function isWellFormed(encrypted: HybridEncrypted): boolean {
   );
 }
 
-/** X coordinate of the ECDH shared point (48 bytes), as returned by JCA, .NET and node:crypto. */
-function ecdhX(secretKey: Uint8Array, publicKey: Uint8Array): Uint8Array {
-  const point = p384.getSharedSecret(secretKey, publicKey, true);
-  const x = point.slice(1);
-  wipe(point);
-  return x;
-}
-
 function deriveKey(
   ssKem: Uint8Array,
   ssEcdh: Uint8Array,
@@ -148,7 +128,7 @@ function resolveEphemeralSecretKey(opts?: Partial<HybridEncryptOpts>): {
     assert(isP384SecretKey(fixed), ERROR_BAD_EPHEM_PRIVATE_KEY);
     return { secretKey: fixed, owned: false };
   }
-  return { secretKey: p384.utils.randomSecretKey(), owned: true };
+  return { secretKey: randomP384SecretKey(), owned: true };
 }
 
 /**
@@ -172,12 +152,12 @@ export function generateKeyPair(mlKemSeed?: Uint8Array): HybridKeyPair {
   }
   const seed = mlKemSeed?.slice() ?? randomBytes(ML_KEM_SEED_LENGTH);
   const mlKem = ml_kem1024.keygen(seed);
-  const ecdhSecretKey = p384.utils.randomSecretKey();
+  const ecdhSecretKey = randomP384SecretKey();
   return attachSecrets(
     {
       publicKey: {
         mlKemPublicKey: mlKem.publicKey,
-        ecdhPublicKey: p384.getPublicKey(ecdhSecretKey, false),
+        ecdhPublicKey: p384PublicKey(ecdhSecretKey),
       },
     },
     {
@@ -233,7 +213,7 @@ export function encryptSync(
   let ssKem: Uint8Array | undefined;
   let key: Uint8Array | undefined;
   try {
-    const ephemeralPublicKey = p384.getPublicKey(ephemeral.secretKey, false);
+    const ephemeralPublicKey = p384PublicKey(ephemeral.secretKey);
     ssEcdh = ecdhX(ephemeral.secretKey, recipient.ecdhPublicKey);
     let mlKemCiphertext: Uint8Array;
     try {
@@ -297,7 +277,7 @@ export function decryptSync(
   let key: Uint8Array | undefined;
   let corruptKeyError: Error | undefined;
   try {
-    const ecdhPublicKey = p384.getPublicKey(secret.ecdhSecretKey, false);
+    const ecdhPublicKey = p384PublicKey(secret.ecdhSecretKey);
     ssEcdh = ecdhX(secret.ecdhSecretKey, encrypted.ephemeralPublicKey);
     try {
       ssKem = ml_kem1024.decapsulate(encrypted.mlKemCiphertext, secret.mlKemSecretKey);

@@ -1,0 +1,22 @@
+{
+  "suite": "P384-HKDFSHA384-A256GCM",
+  "description": "ikm = ssEcdh || ephemeralPublicKey || recipientPublicKey (uncompressed); key = HKDF-SHA-384(ikm, salt = UTF-8(suite), info = context, L = 32); ciphertext = AES-256-GCM(key, iv, aad = context, plaintext) with the 16-byte tag appended.",
+  "inputs": {
+    "secretKey": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f",
+    "publicKey": "040f3b4e71292f2de3a7c7befb785008417858f3cffe8192345e11735f4e75ed8a20218bddfd9c6656943b2db8cabf2e40b3348bbbecff8a7b144d73259b20018e9f44f4dac25be0069344c0c70ef4ba5d830080a52f8a05a423b6e83b93e8923e",
+    "ephemeralSecretKey": "707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f",
+    "iv": "c0c1c2c3c4c5c6c7c8c9cacb",
+    "context": "6578616d706c652e636f6d2f65636965732d703338342f7631",
+    "plaintext": "68656c6c6f2c20702d33383420776f726c64"
+  },
+  "intermediates": {
+    "ssEcdh": "448bb29a4b2c6a36926ab5eef1f0451fed08b38ce72ffa47c9c951db40fcb1fdbe71d17fd2f51e75574bc461930c62ea",
+    "salt": "503338342d484b44465348413338342d4132353647434d",
+    "key": "2093d812aa27b7c9755d0e27a8b639feda82b07f35c3d2907b89e0766e7c66e6"
+  },
+  "output": {
+    "ephemeralPublicKey": "041a990821929b25fbe1e63dd5f946c095caad04e5fb9013658b836ec85af2b7afa65cb4272ec120a8d737599a0cfd44271a32d44d62a4fae618cc4312cf6de312b8ad11401b9db2c1313002fbeabbe0a5491ae362c042831d46fdadf5e08df767",
+    "iv": "c0c1c2c3c4c5c6c7c8c9cacb",
+    "ciphertext": "d0c4273ff6ef1cd3ffc9a6f635358e3c1ef2fbabe4a09963f07fae24dda5348491d2"
+  }
+}

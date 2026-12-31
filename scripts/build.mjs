@@ -22,6 +22,7 @@ const ENTRIES = {
   ecdh: "src/ecdh.ts",
   ecdsa: "src/ecdsa.ts",
   ecies: "src/ecies.ts",
+  "ecies-p384": "src/ecies-p384.ts",
   "ml-kem": "src/ml-kem.ts",
   "hybrid-kem": "src/hybrid-kem.ts",
   hpke: "src/hpke.ts",
