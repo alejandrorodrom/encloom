@@ -16,11 +16,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Security
 
 - **Dependencies (runtime):** bump `@noble/secp256k1` **3.2.0** → **3.3.0** (stricter input validation and related hardening).
-- **Dev tooling:** bump `minimatch` **11.0.22** → **11.0.31** and `@isaacs/nonrecursive-glob-match` **1.1.10** → **1.1.14** in the lockfile (patched GHSA-p9q2-3w37-w9wr and GHSA-69rp-mmxg-f33g in the `eslint` / `typescript-eslint` tree).
+- **Dev tooling:** bump `minimatch` **11.0.22** → **11.0.31** and `@isaacs/nonrecursive-glob-match` **1.1.10** → **1.1.14** in the lockfile (patched GHSA-p9q2-3w37-w9wr and GHSA-69rp-mmxg-f33g in the `eslint` / `typescript-eslint` tree). Pin `overrides.minimatch` to **≥11.0.31**.
 
 ### Changed
 
 - **Dev tooling:** `eslint` **10.15.0** → **10.17.0**, `typescript-eslint` **8.72.2** → **8.79.0**, `globals` **17.14.0** → **17.15.1**, and `@types/node` **26.6.6** → **26.6.12**.
+- **Docs:** README `encloom/ecies-p384` `encrypt` / `encryptSync` parameter is `recipient`, matching the code. The `node:crypto` backend example requires a 97-byte uncompressed public key (`0x04 ‖ X ‖ Y`), a non-empty `context`, and a ciphertext of at least 16 bytes. CodeQL import advice lists `encloom/ecies-p384` with the other subpaths that do not use secp256k1.
+- **Tests:** `ecies-p384` and `hybrid-kem` reject a P-384 secret scalar outside `[1, n-1]` and the point at infinity; each suite refuses to open the other's payload.
+- **Publish:** GitHub Release notes are taken from the matching `CHANGELOG.md` section.
 
 ## [2.3.0] - 2026-12-24
 

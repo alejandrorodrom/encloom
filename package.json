@@ -409,6 +409,6 @@
     "@noble/secp256k1": "^3.3.0"
   },
   "overrides": {
-    "minimatch": ">=11.0.25"
+    "minimatch": ">=11.0.31"
   }
 }

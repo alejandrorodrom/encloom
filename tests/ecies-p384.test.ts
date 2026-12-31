@@ -18,6 +18,7 @@ import {
   ERROR_ECIES_P384_PLAINTEXT,
   ERROR_ECIES_P384_PUBLIC_KEY,
   ERROR_ECIES_P384_SECRET_KEY,
+  ERROR_HYBRID_KEM_DECRYPT,
 } from "../src/constants.js";
 import { utf8ToBuffer } from "../src/helpers/encoding.js";
 import type { EciesP384Encrypted } from "../src/ecies-p384.js";
@@ -30,6 +31,12 @@ import {
   generateKeyPair,
   serialize,
 } from "../src/ecies-p384.js";
+import type { HybridEncrypted } from "../src/hybrid-kem.js";
+import {
+  decryptSync as hybridDecryptSync,
+  encryptSync as hybridEncryptSync,
+  generateKeyPair as generateHybridKeyPair,
+} from "../src/hybrid-kem.js";
 
 interface EciesP384Vector {
   inputs: Record<
@@ -280,11 +287,14 @@ describe("ecies-p384", () => {
         undefined,
         "compressed",
       );
+      const infinity = new Uint8Array(97);
+      infinity[0] = 0x04;
       const bad: Uint8Array[] = [
         publicKey.subarray(1),
         new Uint8Array(compressed),
         flipBit(publicKey, 96),
         new Uint8Array(97),
+        infinity,
       ];
       for (const recipient of bad) {
         expect(() => encryptSync(recipient, message, context)).toThrow(
@@ -293,17 +303,45 @@ describe("ecies-p384", () => {
       }
     });
 
+    it("rejects the point at infinity as an ephemeral public key", () => {
+      const enc = encryptSync(publicKey, message, context);
+      const infinity = new Uint8Array(97);
+      infinity[0] = 0x04;
+      expect(() =>
+        decryptSync(secretKey, { ...enc, ephemeralPublicKey: infinity }, context),
+      ).toThrow(ERROR_ECIES_P384_DECRYPT);
+    });
+
     it("rejects invalid recipient secret keys", () => {
       const enc = encryptSync(publicKey, message, context);
+      const order = u8(
+        "ffffffffffffffffffffffffffffffffffffffffffffffffc7634d81f4372ddf581a0db248b0a77aecec196accc52973",
+      );
       const bad: Uint8Array[] = [
         secretKey.subarray(1),
         new Uint8Array(48),
+        order,
+        new Uint8Array(48).fill(0xff),
       ];
       for (const secret of bad) {
         expect(() => decryptSync(secret, enc, context)).toThrow(
           ERROR_ECIES_P384_SECRET_KEY,
         );
       }
+    });
+
+    it("rejects an out-of-range ephemeral secret key override", () => {
+      const order = u8(
+        "ffffffffffffffffffffffffffffffffffffffffffffffffc7634d81f4372ddf581a0db248b0a77aecec196accc52973",
+      );
+      expect(() =>
+        encryptSync(publicKey, message, context, { ephemeralSecretKey: order }),
+      ).toThrow(ERROR_BAD_EPHEM_PRIVATE_KEY);
+      expect(() =>
+        encryptSync(publicKey, message, context, {
+          ephemeralSecretKey: new Uint8Array(48).fill(0xff),
+        }),
+      ).toThrow(ERROR_BAD_EPHEM_PRIVATE_KEY);
     });
 
     it("validates test-only overrides", () => {
@@ -445,5 +483,23 @@ describe("ecies-p384", () => {
     const plain = Buffer.concat([decipher.update(body), decipher.final()]);
     expect(new Uint8Array(plain)).toEqual(message);
     expect(new Uint8Array(recipientPublicKey)).toEqual(publicKey);
+  });
+
+  it("cannot open a hybrid-kem payload, and hybrid-kem cannot open this suite", () => {
+    const p384 = generateKeyPair();
+    const hybrid = generateHybridKeyPair();
+    const p384Enc = encryptSync(p384.publicKey, message, context);
+    const hybridEnc = hybridEncryptSync(hybrid.publicKey, message, context);
+
+    expect(() => decryptSync(p384.secretKey, hybridEnc, context)).toThrow(
+      ERROR_ECIES_P384_DECRYPT,
+    );
+    expect(() =>
+      hybridDecryptSync(
+        hybrid.secretKey,
+        p384Enc as unknown as HybridEncrypted,
+        context,
+      ),
+    ).toThrow(ERROR_HYBRID_KEM_DECRYPT);
   });
 });

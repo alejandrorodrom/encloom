@@ -525,7 +525,7 @@ bufferToUtf8(out);
 | Function | Input | Output |
 |----------|-------|--------|
 | `generateKeyPair` | — | `{ publicKey (97), secretKey (48) }`; `secretKey` is [non-enumerable](#sec-pq-key-pairs) |
-| `encrypt` / `encryptSync` | `recipientPublicKey` (97), `plaintext`, `context` (non-empty), optional test-only `Partial<EciesP384EncryptOpts>` | `EciesP384Encrypted` |
+| `encrypt` / `encryptSync` | `recipient` (97), `plaintext`, `context` (non-empty), optional test-only `Partial<EciesP384EncryptOpts>` | `EciesP384Encrypted` |
 | `decrypt` / `decryptSync` | `secretKey` (48), `encrypted`, `context` | plaintext |
 | `serialize` / `deserialize` | `EciesP384Encrypted` ↔ bytes | `version (0x01) ‖ ephemeralPublicKey (97) ‖ iv (12) ‖ ciphertext` |
 
@@ -541,7 +541,7 @@ bufferToUtf8(out);
 
 Decrypt recomputes `ssEcdh` with `secretKey` and `ephemeralPublicKey`, derives the recipient `publicKey` from `secretKey`, then steps 3–5 in reverse. Binding the ephemeral key and the recipient public key into the KDF input follows the same key-binding idea as `hybrid-kem`. `context` is bound as HKDF `info` and as GCM AAD, so put protocol, version and `keyId` in it.
 
-**Validation.** `encrypt` rejects a malformed recipient key (wrong size, compressed or off-curve point, `null` / `undefined`) and an empty `context`. `decrypt` rejects a malformed secret key and an empty `context`; every problem with the payload (including a `null` / non-object payload) or a wrong `context` raises the same `ERROR_ECIES_P384_DECRYPT`. Intermediate secrets and the ephemeral key are zeroized after use.
+**Validation.** `encrypt` rejects a malformed recipient key (wrong size, compressed or off-curve point, the point at infinity, `null` / `undefined`) and an empty `context`. `decrypt` rejects a malformed secret key (wrong length, `0`, or a scalar ≥ the curve order) and an empty `context`; every problem with the payload (including a `null` / non-object payload) or a wrong `context` raises the same `ERROR_ECIES_P384_DECRYPT`. Intermediate secrets and the ephemeral key are zeroized after use. A `hybrid-kem` payload does not open with this module, and an `ecies-p384` payload does not open with `hybrid-kem`.
 
 **Example: generate and publish keys (server side)**
 
@@ -627,6 +627,18 @@ const plaintext = await decrypt(secretKey, deserialize(wire), context);
 ```ts
 import { createCipheriv, createDecipheriv, createECDH, hkdfSync, randomBytes } from "node:crypto";
 
+function requireUncompressedP384(key: Uint8Array, label: string): void {
+  if (!(key instanceof Uint8Array) || key.length !== 97 || key[0] !== 0x04) {
+    throw new Error(`${label} must be a 97-byte uncompressed P-384 point (0x04 || X || Y)`);
+  }
+}
+
+function requireContext(context: Uint8Array): void {
+  if (!(context instanceof Uint8Array) || context.length === 0) {
+    throw new Error("context must be a non-empty Uint8Array");
+  }
+}
+
 function deriveEciesP384Key(
   ssEcdh: Uint8Array,
   ephemeralPublicKey: Uint8Array,
@@ -639,10 +651,12 @@ function deriveEciesP384Key(
 }
 
 function eciesP384Encrypt(
-  recipientPublicKey: Uint8Array, // 97 bytes, uncompressed
+  recipientPublicKey: Uint8Array, // 97 bytes, uncompressed, starts with 0x04
   plaintext: Uint8Array,
   context: Uint8Array,
 ): { ephemeralPublicKey: Uint8Array; iv: Uint8Array; ciphertext: Uint8Array } {
+  requireUncompressedP384(recipientPublicKey, "recipient public key");
+  requireContext(context);
   const ephemeral = createECDH("secp384r1");
   ephemeral.generateKeys();
   const ephemeralPublicKey = ephemeral.getPublicKey(null, "uncompressed");
@@ -664,6 +678,11 @@ function eciesP384Decrypt(
   enc: { ephemeralPublicKey: Uint8Array; iv: Uint8Array; ciphertext: Uint8Array },
   context: Uint8Array,
 ): Uint8Array {
+  requireUncompressedP384(enc.ephemeralPublicKey, "ephemeral public key");
+  requireContext(context);
+  if (!(enc.ciphertext instanceof Uint8Array) || enc.ciphertext.length < 16) {
+    throw new Error("ciphertext must be at least 16 bytes");
+  }
   const ecdh = createECDH("secp384r1");
   ecdh.setPrivateKey(secretKey);
   const ssEcdh = ecdh.computeSecret(enc.ephemeralPublicKey); // 48-byte X
@@ -678,6 +697,8 @@ function eciesP384Decrypt(
   ]);
 }
 ```
+
+These checks reject a compressed recipient or ephemeral key (49 bytes), an empty `context`, and a ciphertext shorter than the 16-byte GCM tag, matching `encloom/ecies-p384`: a complete uncompressed public key (97 bytes starting with `0x04`), a non-empty `context`, and a ciphertext of at least 16 bytes.
 
 Validate your implementation against [`tests/vectors/ecies-p384-v1.json`](https://github.com/alejandrorodrom/encloom/blob/main/tests/vectors/ecies-p384-v1.json): from `inputs` you must obtain the `intermediates` and `output` exactly.
 
@@ -711,7 +732,7 @@ ECIES on secp256k1 is broken by a large quantum computer ("harvest now, decrypt 
 
 - `@noble/post-quantum` (ML-KEM) is pre-1.0, self-audited and **has not been independently audited yet**; `@noble/curves`, `@noble/hashes` and `@noble/ciphers` are independently audited. encloom depends on **`@noble/post-quantum` `~0.8.1`**: patch releases (bug and security fixes) reach you without waiting for encloom, while a `0.9` release, which in `0.x` may change behavior, needs a deliberate encloom upgrade that re-runs every test vector. Evaluate this for your threat model.
 - **Do not persist `encloom/hpke` ciphertexts long term on their own.** The KEM `0x0051` is still an IETF draft (`draft-ietf-hpke-pq-05`); a later draft or the final RFC may change the construction. If you store HPKE output, keep an external version/algorithm field next to it (e.g. `{ v, alg: "hpke-0x0051-0x0002-0x0002", enc, ciphertext }`) so you can re-encrypt or migrate. `encloom/hybrid-kem` is fully specified in this README and is not tied to a draft.
-- **GitHub Code Scanning / CodeQL.** If your project runs CodeQL, import **only the PQ subpaths** (`encloom/ml-kem`, `encloom/hybrid-kem`, `encloom/hpke`) and avoid the root barrel `"encloom"`: the barrel pulls in the secp256k1 / ECIES code (AES-CBC, SHA-512 key derivation), which can raise CWE-327 alerts that do not apply to the PQ path. The PQ bundles do not reference `@noble/secp256k1` (checked in CI).
+- **GitHub Code Scanning / CodeQL.** If your project runs CodeQL, import **only the subpaths that do not use secp256k1** (`encloom/ml-kem`, `encloom/hybrid-kem`, `encloom/hpke`, `encloom/ecies-p384`) and avoid the root barrel `"encloom"`: the barrel pulls in the secp256k1 / ECIES code (AES-CBC, SHA-512 key derivation), which can raise CWE-327 alerts that do not apply to those modules. Those bundles do not reference `@noble/secp256k1` (checked in CI).
 - The HPKE KEM `MLKEM1024-P384` (`0x0051`) comes from IETF/IRTF **drafts** (`draft-ietf-hpke-pq`, `draft-irtf-cfrg-concrete-hybrid-kems`). encloom matches the published test vectors of `draft-ietf-hpke-pq-05`; a later draft or the final RFC could change the construction.
 - Test-only options (`HybridEncryptOpts`, `HpkeEncryptOpts`, `seed`, `msg`) make output deterministic. Use them for test vectors only, never in production.
 - Decryption errors are deliberately generic (`ERROR_HYBRID_KEM_DECRYPT`, `ERROR_HPKE_DECRYPT`). Return the same generic error to remote callers.
