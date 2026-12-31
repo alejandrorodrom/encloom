@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Constants `ECIES_P384_*` and `ERROR_ECIES_P384_*`; types `EciesP384KeyPair`, `EciesP384Encrypted`, `EciesP384EncryptOpts`. `generateKeyPair` seals `secretKey` the same way as the PQ key pairs.
 - Test vector `tests/vectors/ecies-p384-v1.json` (inputs, intermediates `ssEcdh` / `salt` / `key`, and output; cross-checked against `node:crypto` and the Go standard library). Go interop in `tests/interop/go` covers this suite as well.
 
+### Security
+
+- **Dev tooling:** bump `minimatch` **11.0.22** → **11.0.31** and `@isaacs/nonrecursive-glob-match` **1.1.10** → **1.1.14** in the lockfile (patched GHSA-p9q2-3w37-w9wr and GHSA-69rp-mmxg-f33g in the `eslint` / `typescript-eslint` tree).
+
 ## [2.3.0] - 2026-12-24
 
 ### Security

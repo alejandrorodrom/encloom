@@ -407,8 +407,5 @@
     "@noble/hashes": "^2.5.1",
     "@noble/post-quantum": "~0.8.1",
     "@noble/secp256k1": "^3.2.0"
-  },
-  "overrides": {
-    "minimatch": ">=11.0.1"
   }
 }
