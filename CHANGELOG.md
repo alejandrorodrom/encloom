@@ -15,7 +15,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- **Dependencies (runtime):** bump `@noble/secp256k1` **3.2.0** → **3.3.0** (stricter input validation and related hardening).
 - **Dev tooling:** bump `minimatch` **11.0.22** → **11.0.31** and `@isaacs/nonrecursive-glob-match` **1.1.10** → **1.1.14** in the lockfile (patched GHSA-p9q2-3w37-w9wr and GHSA-69rp-mmxg-f33g in the `eslint` / `typescript-eslint` tree).
+
+### Changed
+
+- **Dev tooling:** `eslint` **10.15.0** → **10.17.0**, `typescript-eslint` **8.72.2** → **8.79.0**, `globals` **17.14.0** → **17.15.1**, and `@types/node` **26.6.6** → **26.6.12**.
 
 ## [2.3.0] - 2026-12-24
 
