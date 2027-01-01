@@ -2,6 +2,8 @@ import { concatBuffers } from "../helpers/encoding";
 
 /**
  * Decodes a secp256k1 ECDSA signature from ASN.1 DER into 64 compact bytes (r||s), each 32 bytes big-endian.
+ * Rejects BER and other non-canonical encodings (SEC1 / X9.62 / BIP-66): leftover bytes after the
+ * SEQUENCE, long-form or leading-zero lengths, negative INTEGERs, and redundant INTEGER zeros.
  * @param der Full DER SEQUENCE containing two INTEGERs (r and s).
  * @returns 64-byte compact signature.
  */
@@ -16,21 +18,22 @@ export function derDecodeEcdsaSignature(der: Uint8Array): Uint8Array {
   }
   const r = readInteger(der, bodyStart, bodyEnd);
   const s = readInteger(der, r.next, bodyEnd);
-  if (s.next !== bodyEnd) {
+  if (s.next !== bodyEnd || bodyEnd !== der.length) {
     throw new Error("DER signature: trailing data");
   }
   return concatBuffers(pad32(r.value), pad32(s.value));
 }
 
 /**
- * Reads a BER/DER definite length at `start` (first length octet).
+ * Reads a DER definite length at `start` (first length octet).
+ * Short form is required below 0x80; long form must be minimal (no leading zero, value ≥ 0x80).
  * @param der Buffer being parsed.
  * @param start Index of the length’s first octet.
  * @returns Parsed length value and index immediately after the length encoding.
  */
 function readAsn1Length(
   der: Uint8Array,
-  start: number
+  start: number,
 ): { value: number; next: number } {
   const b = der.at(start);
   if (b === undefined) {
@@ -48,15 +51,22 @@ function readAsn1Length(
   if (nextAfterPayload > der.length) {
     throw new Error("Truncated DER length");
   }
+  if (der[payloadStart] === 0) {
+    throw new Error("Invalid DER length encoding");
+  }
   let len = 0;
   for (let i = payloadStart; i < nextAfterPayload; i++) {
     len = (len << 8) | der[i];
+  }
+  if (len < 0x80) {
+    throw new Error("Invalid DER length encoding");
   }
   return { value: len, next: nextAfterPayload };
 }
 
 /**
  * Reads a DER INTEGER tag and value bytes within `[start, end)`.
+ * The integer must be non-negative and minimally encoded.
  * @param der Buffer being parsed.
  * @param start Index of the INTEGER tag (0x02).
  * @param end Exclusive upper bound for the enclosing structure.
@@ -65,23 +75,28 @@ function readAsn1Length(
 function readInteger(
   der: Uint8Array,
   start: number,
-  end: number
+  end: number,
 ): { value: Uint8Array; next: number } {
   if (der[start] !== 0x02) {
     throw new Error("Expected DER INTEGER");
   }
   const { value: len, next: valueStart } = readAsn1Length(der, start + 1);
   const valueEnd = valueStart + len;
-  if (valueEnd > end) {
+  if (len === 0 || valueEnd > end) {
     throw new Error("Truncated DER INTEGER");
   }
   let v = der.slice(valueStart, valueEnd);
-  if (
-    v.length >= 2 &&
-    v[0] === 0 &&
-    (v[1] & 0x80) !== 0
-  ) {
+  if ((v[0] & 0x80) !== 0) {
+    throw new Error("Invalid DER INTEGER");
+  }
+  if (v.length >= 2 && v[0] === 0) {
+    if ((v[1] & 0x80) === 0) {
+      throw new Error("Invalid DER INTEGER");
+    }
     v = v.slice(1);
+  }
+  if (v.length === 1 && v[0] === 0) {
+    throw new Error("Invalid DER INTEGER");
   }
   return { value: v, next: valueEnd };
 }

@@ -1,7 +1,7 @@
 {
   "name": "encloom",
-  "version": "2.5.0",
-  "description": "TypeScript/JavaScript cryptographic toolkit: SHA-2 and SHA-3 (incl. Keccak), HMAC, HKDF, AES-CBC, AES-GCM, XChaCha20-Poly1305, PBKDF2, secure random, secp256k1 (ECDSA, ECDH, ECIES), classical P-384 ECIES, and post-quantum hybrid encryption (ML-KEM-1024 + P-384, HPKE). Subpath exports with tree-shaking; APIs use Uint8Array.",
+  "version": "3.0.0",
+  "description": "TypeScript/JavaScript cryptographic toolkit: SHA-2 and SHA-3 (incl. Keccak), HMAC, HKDF, AES-GCM, XChaCha20-Poly1305, PBKDF2, Argon2id, scrypt, secure random, secp256k1 (ECDSA, ECDH), Ed25519, X25519, classical P-384 ECIES, and post-quantum ML-KEM-1024, ML-DSA, hybrid encryption and HPKE. Subpath exports with tree-shaking; APIs use Uint8Array.",
   "engines": {
     "node": ">=20.19.0"
   },
@@ -153,6 +153,28 @@
         "default": "./dist/ecdsa.js"
       }
     },
+    "./ed25519": {
+      "types": "./dist/ed25519.d.ts",
+      "import": {
+        "types": "./dist/ed25519.d.mts",
+        "default": "./dist/ed25519.mjs"
+      },
+      "require": {
+        "types": "./dist/ed25519.d.ts",
+        "default": "./dist/ed25519.js"
+      }
+    },
+    "./x25519": {
+      "types": "./dist/x25519.d.ts",
+      "import": {
+        "types": "./dist/x25519.d.mts",
+        "default": "./dist/x25519.mjs"
+      },
+      "require": {
+        "types": "./dist/x25519.d.ts",
+        "default": "./dist/x25519.js"
+      }
+    },
     "./ecies": {
       "types": "./dist/ecies.d.ts",
       "import": {
@@ -241,6 +263,39 @@
         "default": "./dist/pbkdf2.js"
       }
     },
+    "./argon2": {
+      "types": "./dist/argon2.d.ts",
+      "import": {
+        "types": "./dist/argon2.d.mts",
+        "default": "./dist/argon2.mjs"
+      },
+      "require": {
+        "types": "./dist/argon2.d.ts",
+        "default": "./dist/argon2.js"
+      }
+    },
+    "./scrypt": {
+      "types": "./dist/scrypt.d.ts",
+      "import": {
+        "types": "./dist/scrypt.d.mts",
+        "default": "./dist/scrypt.mjs"
+      },
+      "require": {
+        "types": "./dist/scrypt.d.ts",
+        "default": "./dist/scrypt.js"
+      }
+    },
+    "./ml-dsa": {
+      "types": "./dist/ml-dsa.d.ts",
+      "import": {
+        "types": "./dist/ml-dsa.d.mts",
+        "default": "./dist/ml-dsa.mjs"
+      },
+      "require": {
+        "types": "./dist/ml-dsa.d.ts",
+        "default": "./dist/ml-dsa.js"
+      }
+    },
     "./random": {
       "types": "./dist/random.d.ts",
       "import": {
@@ -324,6 +379,12 @@
       "ecdsa": [
         "./dist/ecdsa.d.ts"
       ],
+      "ed25519": [
+        "./dist/ed25519.d.ts"
+      ],
+      "x25519": [
+        "./dist/x25519.d.ts"
+      ],
       "ecies": [
         "./dist/ecies.d.ts"
       ],
@@ -347,6 +408,15 @@
       ],
       "pbkdf2": [
         "./dist/pbkdf2.d.ts"
+      ],
+      "argon2": [
+        "./dist/argon2.d.ts"
+      ],
+      "scrypt": [
+        "./dist/scrypt.d.ts"
+      ],
+      "ml-dsa": [
+        "./dist/ml-dsa.d.ts"
       ],
       "random": [
         "./dist/random.d.ts"
@@ -379,6 +449,8 @@
     "secp256k1",
     "ecdh",
     "ecdsa",
+    "ed25519",
+    "x25519",
     "ecies",
     "ecies-p384",
     "post-quantum",
@@ -395,6 +467,9 @@
     "hkdf",
     "xchacha20-poly1305",
     "pbkdf2",
+    "argon2",
+    "scrypt",
+    "ml-dsa",
     "sha256",
     "sha3",
     "tree-shaking"
@@ -432,11 +507,10 @@
     "vitest": "^4.1.12"
   },
   "dependencies": {
-    "@noble/ciphers": "^2.4.0",
+    "@noble/ciphers": "^2.5.0",
     "@noble/curves": "^2.5.2",
     "@noble/hashes": "^2.5.1",
-    "@noble/post-quantum": "~0.8.1",
-    "@noble/secp256k1": "^3.3.0"
+    "@noble/post-quantum": "~0.8.2"
   },
   "overrides": {
     "minimatch": ">=11.0.31"

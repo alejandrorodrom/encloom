@@ -1,4 +1,4 @@
-import { isValidKeyLength } from "./helpers/validators";
+import { isValidKeyLength } from "./internal/bytes";
 
 /**
  * Generates cryptographically secure random bytes.

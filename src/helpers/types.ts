@@ -11,22 +11,21 @@ export interface Encrypted {
 }
 
 /**
- * Optional overrides for `encrypt` / `encryptSync`.
- * Fixing `iv` or `ephemPrivateKey` is for test vectors only (deterministic ciphertext).
+ * secp256k1 / Ed25519 / X25519 key pair. As returned by `generateKeyPair`,
+ * `privateKey` is non-enumerable and read-only, and `toJSON` returns only `publicKey`:
+ * serializing, inspecting or spreading the pair only keeps `publicKey`.
  */
-export interface PreEncryptOpts extends Encrypted {
-  ephemPrivateKey: Uint8Array;
-}
-
 export interface KeyPair {
   privateKey: Uint8Array;
   publicKey: Uint8Array;
+  /** Present on pairs from `generateKeyPair`: returns only `{ publicKey }`. */
+  toJSON?(): { publicKey: Uint8Array };
 }
 
 /**
  * Optional ECDSA `sign` / `verify` flags.
  * `lowS: true` requires the lower of `s` and `n - s` (BIP-62 / BIP-146 / EIP-2).
- * Default remains `lowS: false` in 2.5; 3.0 will default to `true`.
+ * Default is `lowS: true` in 3.0. Pass `lowS: false` to accept or emit high-S.
  */
 export interface EcdsaSignOpts {
   lowS?: boolean;
@@ -73,16 +72,63 @@ export interface Pbkdf2Result {
   digest: Pbkdf2Digest;
 }
 
-export interface AesGcmJsonWire {
-  iv: string;
-  key: string;
-  stream: string;
+export interface Argon2Options {
+  /** Salt; random 16 octets when omitted. Must be at least 16 octets if set. */
+  salt?: Uint8Array;
+  /** Time cost (iterations). Default `ARGON2_DEFAULT_T` (OWASP). */
+  t?: number;
+  /** Memory cost in kibibytes. Default `ARGON2_DEFAULT_M` (OWASP). */
+  m?: number;
+  /** Parallelism. Default `ARGON2_DEFAULT_P`. */
+  p?: number;
+  /** Derived-key length in octets (16–`MAX_KEY_LENGTH`; default 32). */
+  keyLength?: number;
+  /**
+   * Allow costs below the OWASP floor so legacy stored parameters can still be
+   * re-derived. Prefer omitting this for new material.
+   */
+  allowLegacy?: boolean;
+}
+
+export interface Argon2Result {
+  key: Uint8Array;
+  salt: Uint8Array;
+  t: number;
+  m: number;
+  p: number;
+}
+
+export interface ScryptOptions {
+  /** Salt; random 16 octets when omitted. Must be at least 16 octets if set. */
+  salt?: Uint8Array;
+  /** CPU/memory cost; must be a power of two. Default `SCRYPT_DEFAULT_N`. */
+  N?: number;
+  /** Block size. Default `SCRYPT_DEFAULT_R`. */
+  r?: number;
+  /** Parallelism. Default `SCRYPT_DEFAULT_P`. */
+  p?: number;
+  /** Derived-key length in octets (16–`MAX_KEY_LENGTH`; default 32). */
+  keyLength?: number;
+  /**
+   * Allow costs below the OWASP floor so legacy stored parameters and RFC
+   * vectors can still be re-derived. Prefer omitting this for new material.
+   */
+  allowLegacy?: boolean;
+}
+
+export interface ScryptResult {
+  key: Uint8Array;
+  salt: Uint8Array;
+  N: number;
+  r: number;
+  p: number;
 }
 
 /**
- * ML-KEM-1024 key pair (FIPS 203). As returned by `generateKeyPair`, `secretKey` and
- * `seed` are non-enumerable and read-only, and `toJSON` returns only `publicKey`:
- * serializing, inspecting or spreading the pair only keeps `publicKey`.
+ * ML-KEM-1024 key pair (FIPS 203). As returned by `generateKeyPair`, `secretKey`
+ * (and `seed` when requested) are non-enumerable and read-only, and `toJSON`
+ * returns only `publicKey`: serializing, inspecting or spreading the pair only
+ * keeps `publicKey`.
  */
 export interface MlKemKeyPair {
   /** Encapsulation key, 1568 bytes. */
@@ -90,13 +136,22 @@ export interface MlKemKeyPair {
   /** Expanded decapsulation key, 3168 bytes. */
   secretKey: Uint8Array;
   /**
-   * 64-byte seed (`d || z`) the pair was derived from. This is the only format
-   * Go `crypto/mlkem` and Node `ml-kem-1024` import; treat it as secret material.
-   * Always returned by `generateKeyPair`. 3.0 may make it optional.
+   * 64-byte seed (`d || z`) the pair was derived from. Present only when
+   * `generateKeyPair` is called with `{ includeSeed: true }`. This is the only
+   * format Go `crypto/mlkem` and Node `ml-kem-1024` import; treat it as secret material.
    */
-  seed: Uint8Array;
+  seed?: Uint8Array;
   /** Present on pairs from `generateKeyPair`: returns only `{ publicKey }`. */
   toJSON?(): { publicKey: Uint8Array };
+}
+
+/** Options for ML-KEM-1024 / hybrid-kem `generateKeyPair`. */
+export interface MlKemGenerateKeyPairOpts {
+  /**
+   * When `true`, attach the 64-byte ML-KEM seed to the returned pair.
+   * Default `false`.
+   */
+  includeSeed?: boolean;
 }
 
 /** Result of ML-KEM-1024 encapsulation. */
@@ -125,18 +180,17 @@ export interface HybridSecretKey {
 
 /**
  * Recipient key pair for `encloom/hybrid-kem`. As returned by `generateKeyPair`,
- * `secretKey` and `mlKemSeed` are non-enumerable and read-only, and `toJSON` returns
- * only `publicKey`: serializing, inspecting or spreading the pair only keeps `publicKey`.
+ * `secretKey` (and `mlKemSeed` when requested) are non-enumerable and read-only,
+ * and `toJSON` returns only `publicKey`.
  */
 export interface HybridKeyPair {
   publicKey: HybridPublicKey;
   secretKey: HybridSecretKey;
   /**
-   * 64-byte ML-KEM-1024 seed (`d || z`) the `mlKemSecretKey` was expanded from.
-   * Interoperable with Go `crypto/mlkem` and Node `ml-kem-1024`; treat it as secret material.
-   * Always returned by `generateKeyPair`. 3.0 may make it optional.
+   * 64-byte ML-KEM-1024 seed (`d || z`). Present only when `generateKeyPair` is
+   * called with `{ includeSeed: true }`.
    */
-  mlKemSeed: Uint8Array;
+  mlKemSeed?: Uint8Array;
   /** Present on pairs from `generateKeyPair`: returns only `{ publicKey }`. */
   toJSON?(): { publicKey: HybridPublicKey };
 }
@@ -151,19 +205,6 @@ export interface HybridEncrypted {
   iv: Uint8Array;
   /** AES-256-GCM ciphertext with the 16-byte tag appended. */
   ciphertext: Uint8Array;
-}
-
-/**
- * Test-only overrides for `encloom/hybrid-kem` encryption.
- * Fixing any of them makes the output deterministic — never use in production.
- */
-export interface HybridEncryptOpts {
-  /** Ephemeral P-384 private scalar, 48 bytes. */
-  ephemeralSecretKey: Uint8Array;
-  /** ML-KEM-1024 encapsulation randomness `m`, 32 bytes. */
-  encapsMsg: Uint8Array;
-  /** AES-256-GCM nonce, 12 bytes. */
-  iv: Uint8Array;
 }
 
 /**
@@ -186,15 +227,6 @@ export interface HpkeEncrypted {
   enc: Uint8Array;
   /** AES-256-GCM ciphertext with the 16-byte tag appended. */
   ciphertext: Uint8Array;
-}
-
-/**
- * Test-only overrides for `encloom/hpke` encryption.
- * Fixing them makes the output deterministic — never use in production.
- */
-export interface HpkeEncryptOpts {
-  /** Encapsulation randomness (`ikmE` in the draft test vectors), 80 bytes. */
-  encapsRandomness: Uint8Array;
 }
 
 /**
@@ -223,12 +255,17 @@ export interface EciesP384Encrypted {
 }
 
 /**
- * Test-only overrides for `encloom/ecies-p384` encryption.
- * Fixing any of them makes the output deterministic — never use in production.
+ * ML-DSA key pair (FIPS 204). As returned by `generateKeyPair`, `secretKey` is
+ * non-enumerable and read-only, and `toJSON` returns only `publicKey`.
  */
-export interface EciesP384EncryptOpts {
-  /** Ephemeral P-384 private scalar, 48 bytes. */
-  ephemeralSecretKey: Uint8Array;
-  /** AES-256-GCM nonce, 12 bytes. */
-  iv: Uint8Array;
+export interface MlDsaKeyPair {
+  publicKey: Uint8Array;
+  secretKey: Uint8Array;
+  /** Present on pairs from `generateKeyPair`: returns only `{ publicKey }`. */
+  toJSON?(): { publicKey: Uint8Array };
+}
+
+/** Optional FIPS 204 context string (at most 255 bytes). */
+export interface MlDsaSignOpts {
+  context?: Uint8Array;
 }

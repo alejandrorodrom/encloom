@@ -1,0 +1,132 @@
+import { scrypt as nobleScrypt, scryptAsync } from "@noble/hashes/scrypt.js";
+import {
+  KEY_LENGTH,
+  LENGTH_16,
+  MAX_KEY_LENGTH,
+  SCRYPT_DEFAULT_N,
+  SCRYPT_DEFAULT_P,
+  SCRYPT_DEFAULT_R,
+} from "./constants";
+import type { ScryptOptions, ScryptResult } from "./helpers/types";
+import { assert } from "./internal/assert";
+import { wipe } from "./internal/bytes";
+import { randomBytes } from "./random";
+
+export type { ScryptOptions, ScryptResult } from "./helpers/types";
+
+interface ResolvedScrypt {
+  passwordBytes: Uint8Array;
+  saltBytes: Uint8Array;
+  N: number;
+  r: number;
+  p: number;
+  keyLength: number;
+}
+
+function isPowerOfTwo(value: number): boolean {
+  return Number.isInteger(value) && value >= 2 && (value & (value - 1)) === 0;
+}
+
+function resolveScryptParams(
+  password: Uint8Array,
+  options?: ScryptOptions,
+): ResolvedScrypt {
+  const passwordBytes = Uint8Array.from(password);
+  assert(passwordBytes.length > 0, "scrypt: password must not be empty");
+
+  const salt = options?.salt ?? randomBytes(LENGTH_16);
+  const saltBytes = Uint8Array.from(salt);
+  assert(
+    saltBytes.length >= LENGTH_16,
+    `scrypt: salt must be at least ${LENGTH_16} bytes`,
+  );
+
+  const N = options?.N ?? SCRYPT_DEFAULT_N;
+  const r = options?.r ?? SCRYPT_DEFAULT_R;
+  const p = options?.p ?? SCRYPT_DEFAULT_P;
+  assert(isPowerOfTwo(N), "scrypt: N must be a power of two >= 2");
+  assert(Number.isInteger(r) && r >= 1, "scrypt: r must be an integer >= 1");
+  assert(Number.isInteger(p) && p >= 1, "scrypt: p must be an integer >= 1");
+  if (options?.allowLegacy !== true) {
+    assert(
+      N >= SCRYPT_DEFAULT_N && r >= SCRYPT_DEFAULT_R && p >= SCRYPT_DEFAULT_P,
+      `scrypt: costs must be at least N=${String(SCRYPT_DEFAULT_N)}, r=${String(SCRYPT_DEFAULT_R)}, p=${String(SCRYPT_DEFAULT_P)} (OWASP); pass allowLegacy: true to re-derive with lower costs`,
+    );
+  }
+
+  const keyLength = options?.keyLength ?? KEY_LENGTH;
+  assert(
+    Number.isInteger(keyLength) &&
+      keyLength >= LENGTH_16 &&
+      keyLength <= MAX_KEY_LENGTH,
+    `scrypt: keyLength must be an integer from ${LENGTH_16} to ${MAX_KEY_LENGTH}`,
+  );
+
+  return { passwordBytes, saltBytes, N, r, p, keyLength };
+}
+
+function toResult(key: Uint8Array, params: ResolvedScrypt): ScryptResult {
+  return {
+    key,
+    salt: params.saltBytes,
+    N: params.N,
+    r: params.r,
+    p: params.p,
+  };
+}
+
+/**
+ * Derives a key from a password using scrypt (RFC 7914).
+ *
+ * Defaults: random 16-byte salt, OWASP `N=2^17`, `r=8`, `p=1`, 32-octet key.
+ * Costs below that floor are rejected unless `allowLegacy: true`.
+ *
+ * **Blocking:** the sync variant runs on the calling thread. Prefer {@link scrypt}
+ * on the main thread and in servers.
+ *
+ * @param password Non-empty password material as raw bytes.
+ * @param options Optional salt, costs, key length, and legacy flag.
+ * @returns Derived key and the parameters that were used.
+ */
+export function scryptSync(
+  password: Uint8Array,
+  options?: ScryptOptions,
+): ScryptResult {
+  const params = resolveScryptParams(password, options);
+  try {
+    const key = nobleScrypt(params.passwordBytes, params.saltBytes, {
+      N: params.N,
+      r: params.r,
+      p: params.p,
+      dkLen: params.keyLength,
+    });
+    return toResult(key, params);
+  } finally {
+    wipe(params.passwordBytes);
+  }
+}
+
+/**
+ * Async {@link scryptSync}.
+ *
+ * @param password Non-empty password material as raw bytes.
+ * @param options Optional salt, costs, key length, and legacy flag.
+ * @returns Derived key and the parameters that were used.
+ */
+export async function scrypt(
+  password: Uint8Array,
+  options?: ScryptOptions,
+): Promise<ScryptResult> {
+  const params = resolveScryptParams(password, options);
+  try {
+    const key = await scryptAsync(params.passwordBytes, params.saltBytes, {
+      N: params.N,
+      r: params.r,
+      p: params.p,
+      dkLen: params.keyLength,
+    });
+    return toResult(key, params);
+  } finally {
+    wipe(params.passwordBytes);
+  }
+}

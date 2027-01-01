@@ -15,6 +15,7 @@ import {
   HPKE_SERIALIZED_MIN_LENGTH,
 } from "../src/constants.js";
 import { utf8ToBuffer } from "../src/helpers/encoding.js";
+import { encryptSync as encryptSyncInternal } from "../src/internal/hpke.js";
 import type { HpkeEncrypted } from "../src/hpke.js";
 import {
   decrypt,
@@ -312,7 +313,7 @@ describe("hpke (MLKEM1024-P384, HKDF-SHA384, AES-256-GCM)", () => {
 
     it("validates test-only encapsulation randomness", () => {
       expect(() =>
-        encryptSync(publicKey, message, context, undefined, {
+        encryptSyncInternal(publicKey, message, context, undefined, {
           encapsRandomness: new Uint8Array(32),
         }),
       ).toThrow(ERROR_HPKE_ENCAPS_RANDOMNESS_LENGTH);
@@ -329,7 +330,7 @@ describe("hpke (MLKEM1024-P384, HKDF-SHA384, AES-256-GCM)", () => {
     });
 
     it("encryptSync reproduces enc and ct (sequence 0)", () => {
-      const out = encryptSync(
+      const out = encryptSyncInternal(
         u8(vector.pkRm),
         u8(first.pt),
         u8(vector.info),

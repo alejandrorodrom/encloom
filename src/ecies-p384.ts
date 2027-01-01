@@ -8,24 +8,20 @@ import {
   ECIES_P384_SERIALIZED_MIN_LENGTH,
   ECIES_P384_SUITE,
   ECIES_P384_WIRE_VERSION,
-  ERROR_BAD_EPHEM_PRIVATE_KEY,
   ERROR_ECIES_P384_CONTEXT,
   ERROR_ECIES_P384_DECRYPT,
   ERROR_ECIES_P384_ENCRYPTED,
-  ERROR_ECIES_P384_IV_LENGTH,
-  ERROR_ECIES_P384_PLAINTEXT,
-  ERROR_ECIES_P384_PUBLIC_KEY,
   ERROR_ECIES_P384_SECRET_KEY,
   P384_PUBLIC_KEY_UNCOMPRESSED_LENGTH,
 } from "./constants";
 import { concatBuffers, utf8ToBuffer } from "./helpers/encoding";
-import type {
-  EciesP384Encrypted,
-  EciesP384EncryptOpts,
-  EciesP384KeyPair,
-} from "./helpers/types";
-import { assert } from "./helpers/validators";
+import type { EciesP384Encrypted, EciesP384KeyPair } from "./helpers/types";
+import { assert } from "./internal/assert";
 import { isBytesOfLength, wipe } from "./internal/bytes";
+import {
+  encrypt as encryptInternal,
+  encryptSync as encryptSyncInternal,
+} from "./internal/ecies-p384";
 import {
   ecdhX,
   isP384SecretKey,
@@ -34,23 +30,14 @@ import {
   randomP384SecretKey,
 } from "./internal/p384";
 import { attachSecrets } from "./internal/secrets";
-import { randomBytes } from "./random";
 
-export type {
-  EciesP384Encrypted,
-  EciesP384EncryptOpts,
-  EciesP384KeyPair,
-} from "./helpers/types";
+export type { EciesP384Encrypted, EciesP384KeyPair } from "./helpers/types";
 
 /** HKDF salt: domain-separates this suite's KDF from any other use of the same IKM/info. */
 const HKDF_SALT = /* @__PURE__ */ utf8ToBuffer(ECIES_P384_SUITE);
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object";
-}
-
-function assertPublicKey(recipient: Uint8Array): void {
-  assert(isUncompressedP384Point(recipient), ERROR_ECIES_P384_PUBLIC_KEY);
 }
 
 function assertSecretKey(secret: Uint8Array): void {
@@ -88,18 +75,6 @@ function deriveKey(
   }
 }
 
-function resolveEphemeralSecretKey(opts?: Partial<EciesP384EncryptOpts>): {
-  secretKey: Uint8Array;
-  owned: boolean;
-} {
-  const fixed = opts?.ephemeralSecretKey;
-  if (fixed !== undefined) {
-    assert(isP384SecretKey(fixed), ERROR_BAD_EPHEM_PRIVATE_KEY);
-    return { secretKey: fixed, owned: false };
-  }
-  return { secretKey: randomP384SecretKey(), owned: true };
-}
-
 /**
  * Generates a recipient key pair for suite `P384-HKDFSHA384-A256GCM`.
  *
@@ -127,38 +102,15 @@ export function generateKeyPair(): EciesP384KeyPair {
  *   The decrypting side must pass the same bytes. Include protocol, version and `keyId`
  *   so ciphertexts cannot be replayed across contexts. The suite name is already bound as
  *   the HKDF salt and the recipient public key is bound in the HKDF input.
- * @param opts Test-only overrides (`ephemeralSecretKey`, `iv`). Fixing them
- *   makes the output deterministic — use only for test vectors, never in production.
  * @returns `ephemeralPublicKey` (97), `iv` (12) and `ciphertext` (plaintext length + 16-byte tag).
- * @throws {Error} Invalid recipient key, empty `context`, or invalid test overrides.
+ * @throws {Error} Invalid recipient key or empty `context`.
  */
 export function encryptSync(
   recipient: Uint8Array,
   plaintext: Uint8Array,
   context: Uint8Array,
-  opts?: Partial<EciesP384EncryptOpts>,
 ): EciesP384Encrypted {
-  assertPublicKey(recipient);
-  assert(plaintext instanceof Uint8Array, ERROR_ECIES_P384_PLAINTEXT);
-  assertContext(context);
-  const fixedIv = opts?.iv;
-  if (fixedIv !== undefined) {
-    assert(isBytesOfLength(fixedIv, ECIES_P384_IV_LENGTH), ERROR_ECIES_P384_IV_LENGTH);
-  }
-  const iv = fixedIv?.slice() ?? randomBytes(ECIES_P384_IV_LENGTH);
-  const ephemeral = resolveEphemeralSecretKey(opts);
-
-  let ssEcdh: Uint8Array | undefined;
-  let key: Uint8Array | undefined;
-  try {
-    const ephemeralPublicKey = p384PublicKey(ephemeral.secretKey);
-    ssEcdh = ecdhX(ephemeral.secretKey, recipient);
-    key = deriveKey(ssEcdh, ephemeralPublicKey, recipient, context);
-    const ciphertext = gcm(key, iv, context).encrypt(plaintext);
-    return { ephemeralPublicKey, iv, ciphertext };
-  } finally {
-    wipe(ssEcdh, key, ephemeral.owned ? ephemeral.secretKey : undefined);
-  }
+  return encryptSyncInternal(recipient, plaintext, context);
 }
 
 /**
@@ -168,9 +120,8 @@ export async function encrypt(
   recipient: Uint8Array,
   plaintext: Uint8Array,
   context: Uint8Array,
-  opts?: Partial<EciesP384EncryptOpts>,
 ): Promise<EciesP384Encrypted> {
-  return encryptSync(recipient, plaintext, context, opts);
+  return encryptInternal(recipient, plaintext, context);
 }
 
 /**

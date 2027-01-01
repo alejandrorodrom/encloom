@@ -49,7 +49,7 @@ describe("internal der (ECDSA ASN.1)", () => {
 
   it("derDecodeEcdsaSignature rejects r magnitude longer than 32 bytes", () => {
     const r33 = u8("01" + "00".repeat(32));
-    const s32 = u8("00".repeat(32));
+    const s32 = u8("01" + "00".repeat(31));
     const body = new Uint8Array(2 + 33 + 2 + 32);
     let o = 0;
     body[o++] = 0x02;
@@ -66,7 +66,7 @@ describe("internal der (ECDSA ASN.1)", () => {
     expect(() => derDecodeEcdsaSignature(der)).toThrow(/too long/);
   });
 
-  it("derDecode parses INTEGER length in long definite form (0x81 0x21)", () => {
+  it("derDecode rejects INTEGER length in non-minimal long definite form (0x81 0x21)", () => {
     const r33 = u8("01" + "00".repeat(32));
     const s32 = u8("00".repeat(32));
     const rInt = new Uint8Array(3 + 33);
@@ -85,7 +85,7 @@ describe("internal der (ECDSA ASN.1)", () => {
     der[0] = 0x30;
     der[1] = body.length;
     der.set(body, 2);
-    expect(() => derDecodeEcdsaSignature(der)).toThrow(/too long/);
+    expect(() => derDecodeEcdsaSignature(der)).toThrow(/Invalid DER length encoding/);
   });
 
   it("readAsn1Length rejects invalid long-form (n = 0 or n > 4) on SEQUENCE", () => {
@@ -98,13 +98,13 @@ describe("internal der (ECDSA ASN.1)", () => {
   });
 
   it("readInteger rejects wrong tag or truncated INTEGER value", () => {
-    expect(() => derDecodeEcdsaSignature(u8("30050301020304ff"))).toThrow(/Expected DER INTEGER/);
+    expect(() => derDecodeEcdsaSignature(u8("3006030102030405"))).toThrow(/Expected DER INTEGER/);
     expect(() => derDecodeEcdsaSignature(u8("3005022003010200"))).toThrow(/Truncated DER INTEGER/);
   });
 
-  it("derDecode strips redundant leading zero on INTEGER magnitude", () => {
+  it("derDecode accepts the required leading zero when INTEGER high bit is set", () => {
     const r = u8("00" + "80" + "00".repeat(31));
-    const s = u8("00".repeat(32));
+    const s = u8("01" + "00".repeat(31));
     const rInt = new Uint8Array(2 + r.length);
     rInt[0] = 0x02;
     rInt[1] = r.length;
@@ -124,6 +124,47 @@ describe("internal der (ECDSA ASN.1)", () => {
     expect(out.length).toBe(64);
     expect(hexOf(out.subarray(0, 32))).toBe("80" + "00".repeat(31));
     expect(hexOf(out.subarray(32, 64))).toBe(hexOf(s));
+  });
+
+  it("derDecode rejects redundant INTEGER zeros and zero r/s", () => {
+    const s = u8("01" + "00".repeat(31));
+    const redundantR = u8("0001" + "00".repeat(30));
+    const zeroR = u8("00");
+    for (const r of [redundantR, zeroR]) {
+      const rInt = new Uint8Array(2 + r.length);
+      rInt[0] = 0x02;
+      rInt[1] = r.length;
+      rInt.set(r, 2);
+      const sInt = new Uint8Array(2 + 32);
+      sInt[0] = 0x02;
+      sInt[1] = 0x20;
+      sInt.set(s, 2);
+      const body = new Uint8Array(rInt.length + sInt.length);
+      body.set(rInt, 0);
+      body.set(sInt, rInt.length);
+      const der = new Uint8Array(2 + body.length);
+      der[0] = 0x30;
+      der[1] = body.length;
+      der.set(body, 2);
+      expect(der.length).toBeGreaterThanOrEqual(8);
+      expect(() => derDecodeEcdsaSignature(der)).toThrow(/Invalid DER INTEGER/);
+    }
+  });
+
+  it("derDecode rejects the eight Wycheproof BER / non-canonical ECDSA encodings", () => {
+    const cases = [
+      "30440220813ef79ccefa9a56f7ba805f0e478584fe5f0dd5f567bc09b5123ccbc983236502206ff18a52dcc0336f7af62400a6dd9b810732baf1ff758000d6f613a556eb31ba",
+      "308145022100813ef79ccefa9a56f7ba805f0e478584fe5f0dd5f567bc09b5123ccbc983236502206ff18a52dcc0336f7af62400a6dd9b810732baf1ff758000d6f613a556eb31ba",
+      "30820045022100813ef79ccefa9a56f7ba805f0e478584fe5f0dd5f567bc09b5123ccbc983236502206ff18a52dcc0336f7af62400a6dd9b810732baf1ff758000d6f613a556eb31ba",
+      "3045022100813ef79ccefa9a56f7ba805f0e478584fe5f0dd5f567bc09b5123ccbc983236502206ff18a52dcc0336f7af62400a6dd9b810732baf1ff758000d6f613a556eb31ba0000",
+      "304602812100813ef79ccefa9a56f7ba805f0e478584fe5f0dd5f567bc09b5123ccbc983236502206ff18a52dcc0336f7af62400a6dd9b810732baf1ff758000d6f613a556eb31ba",
+      "30470282002100813ef79ccefa9a56f7ba805f0e478584fe5f0dd5f567bc09b5123ccbc983236502206ff18a52dcc0336f7af62400a6dd9b810732baf1ff758000d6f613a556eb31ba",
+      "3046022100813ef79ccefa9a56f7ba805f0e478584fe5f0dd5f567bc09b5123ccbc98323650281206ff18a52dcc0336f7af62400a6dd9b810732baf1ff758000d6f613a556eb31ba",
+      "3047022100813ef79ccefa9a56f7ba805f0e478584fe5f0dd5f567bc09b5123ccbc9832365028200206ff18a52dcc0336f7af62400a6dd9b810732baf1ff758000d6f613a556eb31ba",
+    ];
+    for (const sig of cases) {
+      expect(() => derDecodeEcdsaSignature(u8(sig))).toThrow();
+    }
   });
 
   it("derDecode rejects inner trailing octets inside declared SEQUENCE length", () => {
@@ -148,11 +189,11 @@ describe("internal der (ECDSA ASN.1)", () => {
   });
 
   it("readAsn1Length hits Truncated DER when length field is past buffer end", () => {
-    expect(() => derDecodeEcdsaSignature(u8("30060203aabbcc02"))).toThrow(/Truncated DER$/);
+    expect(() => derDecodeEcdsaSignature(u8("3006020311223302"))).toThrow(/Truncated DER$/);
   });
 
   it("readAsn1Length hits Truncated DER length when long-form length is incomplete", () => {
-    expect(() => derDecodeEcdsaSignature(u8("30070201000283abcd"))).toThrow(/Truncated DER length/);
+    expect(() => derDecodeEcdsaSignature(u8("30070201010283abcd"))).toThrow(/Truncated DER length/);
   });
 
   it("encodeDerDefiniteLength uses short form below 0x80 and long form at and above 0x80", () => {

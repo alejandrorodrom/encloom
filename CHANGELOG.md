@@ -5,6 +5,43 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.0.0] - 2027-01-01
+
+### Added
+
+- **`encloom/ed25519`:** Ed25519 (RFC 8032) `generatePrivate`, `generateKeyPair`, `getPublic`, `sign`, `verify`. `sign` / `verify` take the raw message (empty allowed). Verification follows RFC 8032 / FIPS 186-5 (`zip215: false`). Subpath only (not re-exported from the package root).
+- **`encloom/x25519`:** X25519 (RFC 7748) `generatePrivate`, `generateKeyPair`, `getPublic`, `derive`. Low-order peer public keys are rejected. Subpath only.
+- **`encloom/argon2`:** Argon2id (RFC 9106) `argon2id` / `argon2idSync`. Defaults: 16-byte salt, OWASP `m=19456`, `t=2`, `p=1`, 32-octet key. Costs below that floor are rejected unless `allowLegacy: true`. Re-exported from the package root.
+- **`encloom/scrypt`:** scrypt (RFC 7914) `scrypt` / `scryptSync`. Defaults: 16-byte salt, OWASP `N=2^17`, `r=8`, `p=1`, 32-octet key. Same `allowLegacy` policy. Re-exported from the package root.
+- **`encloom/ml-dsa`:** ML-DSA-44 / 65 / 87 (FIPS 204). `generateKeyPair`, `getPublic`, `sign`, `verify`. Optional 32-byte seed; optional `context` (≤ 255 bytes). `secretKey` is sealed. Subpath only.
+
+### Breaking
+
+- Package root no longer re-exports `encloom/aes`, `encloom/ecies`, or `ripemd160` / `ripemd160Sync`. Those APIs remain available on their subpaths.
+- Removed `aes128StringKeyMaterial` and the AES-128 / AES-256 JSON envelope helpers (`encryptObjectAes128GcmJsonHex`, `decryptObjectAes128GcmJsonHex`, `encryptJsonAes256Gcm*`, `decryptJsonAes256Gcm*`).
+- ECDSA `sign` / `verify` default `lowS` to `true`. Pass `{ lowS: false }` for the 2.x behaviour.
+- AES-GCM nonce must be exactly **12** bytes.
+- `ml-kem.generateKeyPair` and `hybrid-kem.generateKeyPair` no longer return `seed` / `mlKemSeed` unless called with `{ includeSeed: true }`.
+- Public `encrypt` / `encryptSync` / `encapsulate` no longer accept test-only overrides (`iv`, ephemeral keys, `msg`, `encapsRandomness`).
+- secp256k1 now comes from `@noble/curves`; `@noble/secp256k1` is no longer a dependency.
+
+### Security
+
+- **AES-GCM** decrypt maps authentication failure (wrong key, nonce, AAD or tag) to a single `ERROR_AES_GCM_DECRYPT`. Length checks for key, nonce and ciphertext stay distinct. Nonces other than 12 bytes are rejected.
+- **ECDSA DER** verification requires canonical DER (SEC1 / X9.62 / BIP-66): no leftover bytes, minimal lengths, non-negative INTEGERs without redundant zeros. The eight Wycheproof BER encodings previously accepted are rejected.
+- **ECDSA** `sign` / `verify` emit and require canonical low-S by default (BIP-62 / BIP-146 / EIP-2).
+- **`ecdsa.generateKeyPair`** seals `privateKey` the same way as the PQ / P-384 pairs: non-enumerable, read-only, `toJSON()` returns only `{ publicKey }`.
+- **`isValidPrivateKey`** uses `@noble/curves` `secp256k1.utils.isValidSecretKey` instead of `compareBuffers`.
+- **Dependencies (runtime):** bump `@noble/ciphers` **2.4.0** → **2.5.0** and `@noble/post-quantum` **0.8.1** → **0.8.2** (`~0.8.2`). Replace `@noble/secp256k1` with `@noble/curves`.
+
+### Changed
+
+- Code that copies a whole ECDSA key pair with `JSON.stringify`, `Object.keys`, spread, `structuredClone`, `postMessage` or IndexedDB now gets only `publicKey`; read `privateKey` by name. Assigning to `pair.privateKey` or `pair.publicKey` throws `TypeError`.
+- ECDSA `verify` rejects BER / non-canonical DER signatures that 2.5 accepted.
+- HPKE stays on `enc ‖ ciphertext` compatible with Go; persist `alg` next to each message. H-11 / HPKE v2 remain out of scope.
+- `compareBuffers` remains exported as lexicographic comparison; private-key range checks do not use it.
+- Scorecard is out of scope for 3.0.
+
 ## [2.5.0] - 2027-01-01
 
 ### Added

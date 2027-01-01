@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ERROR_EMPTY_MESSAGE, ZERO32 } from "../src/constants.js";
+import { EC_GROUP_ORDER, ERROR_EMPTY_MESSAGE, ZERO32 } from "../src/constants.js";
 import { compress } from "../src/ecdsa.js";
 import {
   assert,
@@ -45,6 +45,10 @@ describe("validators", () => {
     expect(isScalar(new Uint8Array(32))).toBe(true);
     expect(isValidPrivateKey(new Uint8Array(31))).toBe(false);
     expect(isValidPrivateKey(ZERO32)).toBe(false);
+    expect(isValidPrivateKey(EC_GROUP_ORDER)).toBe(false);
+    const nMinus1 = EC_GROUP_ORDER.slice();
+    nMinus1[31] -= 1;
+    expect(isValidPrivateKey(nMinus1)).toBe(true);
   });
 
   it("equalConstTime", () => {

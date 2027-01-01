@@ -13,6 +13,7 @@ import {
   ML_KEM_SEED_LENGTH,
   ML_KEM_SHARED_SECRET_LENGTH,
 } from "../src/constants.js";
+import { encapsulate as encapsulateInternal } from "../src/internal/ml-kem.js";
 import { decapsulate, encapsulate, generateKeyPair } from "../src/ml-kem.js";
 
 interface AcvpVectors {
@@ -65,21 +66,23 @@ describe("ml-kem", () => {
     expect(secretKey.length).toBe(ML_KEM_1024_SECRET_KEY_LENGTH);
   });
 
-  it("exposes the 64-byte seed and regenerates the same pair from it", () => {
+  it("omits the seed by default and attaches it only with includeSeed", () => {
     const pair = generateKeyPair();
-    expect(pair.seed.length).toBe(ML_KEM_SEED_LENGTH);
-    const again = generateKeyPair(pair.seed);
-    expect(again.publicKey).toEqual(pair.publicKey);
-    expect(again.secretKey).toEqual(pair.secretKey);
-    expect(again.seed).toEqual(pair.seed);
+    expect(pair.seed).toBeUndefined();
+    const withSeed = generateKeyPair(undefined, { includeSeed: true });
+    expect(withSeed.seed?.length).toBe(ML_KEM_SEED_LENGTH);
+    const again = generateKeyPair(withSeed.seed);
+    expect(again.publicKey).toEqual(withSeed.publicKey);
+    expect(again.secretKey).toEqual(withSeed.secretKey);
+    expect(again.seed).toBeUndefined();
     const fixed = seq(64, 0);
-    const derived = generateKeyPair(fixed);
+    const derived = generateKeyPair(fixed, { includeSeed: true });
     expect(derived.seed).toEqual(fixed);
     expect(derived.seed).not.toBe(fixed);
   });
 
   it("keeps secretKey and seed out of JSON, inspect, keys, spread and structuredClone", () => {
-    const pair = generateKeyPair();
+    const pair = generateKeyPair(undefined, { includeSeed: true });
     expect(Object.keys(pair)).toEqual(["publicKey"]);
     expect(Object.keys(JSON.parse(JSON.stringify(pair)) as object)).toEqual(["publicKey"]);
     expect(Object.keys(pair.toJSON?.() ?? {})).toEqual(["publicKey"]);
@@ -91,7 +94,7 @@ describe("ml-kem", () => {
     expect(Object.keys(structuredClone(pair))).toEqual(["publicKey"]);
     const { secretKey, seed } = pair;
     expect(secretKey.length).toBe(ML_KEM_1024_SECRET_KEY_LENGTH);
-    expect(seed.length).toBe(ML_KEM_SEED_LENGTH);
+    expect(seed?.length).toBe(ML_KEM_SEED_LENGTH);
     expect(() => {
       pair.secretKey = new Uint8Array(ML_KEM_1024_SECRET_KEY_LENGTH);
     }).toThrow(TypeError);
@@ -112,7 +115,9 @@ describe("ml-kem", () => {
     expect(a.publicKey).toEqual(b.publicKey);
     expect(a.secretKey).toEqual(b.secretKey);
     const msg = seq(32, 0x80);
-    expect(encapsulate(a.publicKey, msg)).toEqual(encapsulate(b.publicKey, msg));
+    expect(encapsulateInternal(a.publicKey, msg)).toEqual(
+      encapsulateInternal(b.publicKey, msg),
+    );
   });
 
   it("uses implicit rejection for a tampered ciphertext", () => {
@@ -134,7 +139,7 @@ describe("ml-kem", () => {
     expect(() => encapsulate(publicKey.subarray(1))).toThrow(
       ERROR_ML_KEM_PUBLIC_KEY,
     );
-    expect(() => encapsulate(publicKey, new Uint8Array(31))).toThrow(
+    expect(() => encapsulateInternal(publicKey, new Uint8Array(31))).toThrow(
       ERROR_ML_KEM_ENCAPS_MSG_LENGTH,
     );
     expect(() => decapsulate(ciphertext.subarray(1), secretKey)).toThrow(
@@ -199,7 +204,7 @@ describe("ml-kem", () => {
 
     for (const t of acvp.encapsulation) {
       it(`encaps tcId ${String(t.tcId)}`, () => {
-        const out = encapsulate(u8(t.ek), u8(t.m));
+        const out = encapsulateInternal(u8(t.ek), u8(t.m));
         expect(hexOf(out.ciphertext)).toBe(t.c);
         expect(hexOf(out.sharedSecret)).toBe(t.k);
       });

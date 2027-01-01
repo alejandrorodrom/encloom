@@ -1,28 +1,18 @@
+import { secp256k1 } from "@noble/curves/secp256k1.js";
 import {
-  EC_GROUP_ORDER,
   ERROR_BAD_PRIVATE_KEY,
   ERROR_BAD_PUBLIC_KEY,
   ERROR_EMPTY_MESSAGE,
   ERROR_MESSAGE_TOO_LONG,
   KEY_LENGTH,
-  LENGTH_0,
-  MAX_KEY_LENGTH,
   MAX_MSG_LENGTH,
   PREFIXED_DECOMPRESSED_LENGTH,
   PREFIXED_KEY_LENGTH,
-  ZERO32,
 } from "../constants";
+import { assert } from "../internal/assert";
 
-/**
- * Asserts a condition and throws when it fails.
- * @param condition Condition to evaluate.
- * @param message Error message when condition fails.
- */
-export function assert(condition: boolean, message: string): void {
-  if (!condition) {
-    throw new Error(message || "Assertion failed");
-  }
-}
+export { assert } from "../internal/assert";
+export { isValidKeyLength } from "../internal/bytes";
 
 /**
  * Checks whether input is a 32-byte scalar.
@@ -34,7 +24,7 @@ export function isScalar(x: Uint8Array): boolean {
 }
 
 /**
- * Validates a secp256k1 private key range.
+ * Validates a secp256k1 private key range (`1 ≤ d < n`) via `@noble/curves`.
  * @param privateKey Private key bytes.
  * @returns True when key is valid.
  */
@@ -42,15 +32,12 @@ export function isValidPrivateKey(privateKey: Uint8Array): boolean {
   if (!isScalar(privateKey)) {
     return false;
   }
-  return (
-    compareBuffers(privateKey, ZERO32) > 0 &&
-    compareBuffers(privateKey, EC_GROUP_ORDER) < 0
-  );
+  return secp256k1.utils.isValidSecretKey(privateKey);
 }
 
 /**
  * Compares two byte arrays lexicographically (not constant-time; early exit).
- * Used only for private-key range checks against fixed bounds, not for MACs
+ * Not used for private-key range checks or MAC verification
  * (`equalConstTime` is used for MAC verification).
  * @param a First byte array.
  * @param b Second byte array.
@@ -83,19 +70,6 @@ export function equalConstTime(b1: Uint8Array, b2: Uint8Array): boolean {
     res |= b1[i] ^ b2[i];
   }
   return res === 0;
-}
-
-/**
- * Validates random key length constraints.
- * @param length Requested length.
- * @returns True when length is valid.
- */
-export function isValidKeyLength(length: number): boolean {
-  return !(
-    length <= LENGTH_0 ||
-    length > MAX_KEY_LENGTH ||
-    Number.parseInt(String(length), 10) !== length
-  );
 }
 
 /**

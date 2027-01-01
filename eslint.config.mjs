@@ -34,8 +34,6 @@ export default tseslint.config(
       '@typescript-eslint/explicit-module-boundary-types': 'off',
       '@typescript-eslint/no-non-null-assertion': 'off',
       '@typescript-eslint/no-unused-expressions': 'off',
-      // Deprecated APIs remain in 2.5; tests must keep covering them until 3.0.
-      '@typescript-eslint/no-deprecated': 'off',
     },
   },
   {

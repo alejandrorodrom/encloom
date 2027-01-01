@@ -21,6 +21,8 @@ const ENTRIES = {
   "aes-gcm": "src/aes-gcm.ts",
   ecdh: "src/ecdh.ts",
   ecdsa: "src/ecdsa.ts",
+  ed25519: "src/ed25519.ts",
+  x25519: "src/x25519.ts",
   ecies: "src/ecies.ts",
   "ecies-p384": "src/ecies-p384.ts",
   "ml-kem": "src/ml-kem.ts",
@@ -29,9 +31,13 @@ const ENTRIES = {
   hmac: "src/hmac.ts",
   hkdf: "src/hkdf.ts",
   pbkdf2: "src/pbkdf2.ts",
+  argon2: "src/argon2.ts",
+  scrypt: "src/scrypt.ts",
+  "ml-dsa": "src/ml-dsa.ts",
   xchacha: "src/xchacha.ts",
   random: "src/random.ts",
   sha2: "src/sha2.ts",
+  ripemd160: "src/ripemd160.ts",
   sha3: "src/sha3.ts",
   helpers: "src/helpers/index.ts",
   "helpers/encoding": "src/helpers/encoding.ts",
@@ -48,7 +54,6 @@ const EXTERNAL = [
   "@noble/ciphers/*",
   "@noble/curves/*",
   "@noble/post-quantum/*",
-  "@noble/secp256k1",
 ];
 
 function distDtsFromEntryKey(key) {

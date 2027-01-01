@@ -11,7 +11,7 @@ import {
   HKDF_DIGEST_SHA384,
   HKDF_DIGEST_SHA512,
 } from "./constants";
-import { assert } from "./helpers/validators";
+import { assert } from "./internal/assert";
 
 export type HkdfDigest =
   | typeof HKDF_DIGEST_SHA256

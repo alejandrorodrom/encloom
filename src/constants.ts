@@ -46,7 +46,6 @@ export const PREFIX_LENGTH = LENGTH_1;
 export const KEY_LENGTH = LENGTH_32;
 export const IV_LENGTH = LENGTH_16;
 export const AES_GCM_NONCE_LENGTH = LENGTH_12;
-export const AES_GCM_ENVELOPE_NONCE_MAX_LENGTH = LENGTH_128;
 export const AES_GCM_TAG_LENGTH = LENGTH_16;
 export const MAC_LENGTH = LENGTH_32;
 export const DECOMPRESSED_LENGTH = LENGTH_64;
@@ -60,6 +59,16 @@ export const ECIES_SERIALIZED_MIN_LENGTH =
 export const MAX_KEY_LENGTH = LENGTH_1024;
 export const PBKDF2_DEFAULT_ITERATIONS = 600_000;
 export const PBKDF2_DEFAULT_ITERATIONS_SHA512 = 220_000;
+
+/** OWASP Argon2id: 19 MiB, 2 iterations, parallelism 1. */
+export const ARGON2_DEFAULT_M = 19_456;
+export const ARGON2_DEFAULT_T = 2;
+export const ARGON2_DEFAULT_P = 1;
+
+/** OWASP scrypt: N=2^17, r=8, p=1. */
+export const SCRYPT_DEFAULT_N = 131_072;
+export const SCRYPT_DEFAULT_R = 8;
+export const SCRYPT_DEFAULT_P = 1;
 export const MAX_MSG_LENGTH = LENGTH_32;
 
 export const EMPTY_BUFFER = new Uint8Array(LENGTH_0);
@@ -129,9 +138,10 @@ export const ERROR_AES_PKCS7_PADDING = "PKCS#7: invalid padding";
 export const ERROR_AES_GCM_KEY_LENGTH =
   "AES-GCM: key must be 16, 24, or 32 bytes";
 export const ERROR_AES_GCM_NONCE_LENGTH =
-  "AES-GCM: nonce must be at least 8 bytes";
+  "AES-GCM: nonce must be 12 bytes";
 export const ERROR_AES_GCM_CIPHERTEXT_LENGTH =
   "AES-GCM: ciphertext must be at least the authentication tag";
+export const ERROR_AES_GCM_DECRYPT = "AES-GCM: decryption failed";
 
 export const XCHACHA_KEY_LENGTH = LENGTH_32;
 export const XCHACHA_NONCE_LENGTH = LENGTH_24;
@@ -157,6 +167,62 @@ export const ERROR_HKDF_INFO = "HKDF: info must be a Uint8Array";
 export const ERROR_HKDF_PRK = "HKDF: PRK must be a Uint8Array";
 export const ERROR_HKDF_LENGTH =
   "HKDF: length must be an integer from 1 to 255 * HashLen";
+
+export const ED25519_PRIVATE_KEY_LENGTH = LENGTH_32;
+export const ED25519_PUBLIC_KEY_LENGTH = LENGTH_32;
+export const ED25519_SIGNATURE_LENGTH = LENGTH_64;
+
+export const X25519_PRIVATE_KEY_LENGTH = LENGTH_32;
+export const X25519_PUBLIC_KEY_LENGTH = LENGTH_32;
+export const X25519_SHARED_SECRET_LENGTH = LENGTH_32;
+
+export const ERROR_ED25519_PRIVATE_KEY =
+  "Ed25519: private key must be 32 bytes";
+export const ERROR_ED25519_PUBLIC_KEY = "Ed25519: public key must be 32 bytes";
+export const ERROR_ED25519_SIGNATURE = "Ed25519: signature must be 64 bytes";
+export const ERROR_ED25519_MESSAGE = "Ed25519: message must be a Uint8Array";
+
+export const ERROR_X25519_PRIVATE_KEY = "X25519: private key must be 32 bytes";
+export const ERROR_X25519_PUBLIC_KEY = "X25519: public key must be 32 bytes";
+export const ERROR_X25519_DERIVE = "X25519: key agreement failed";
+
+export const ML_DSA_SEED_LENGTH = LENGTH_32;
+export const ML_DSA_CONTEXT_MAX_LENGTH = 255;
+
+export const ML_DSA_44_PUBLIC_KEY_LENGTH = 1312;
+export const ML_DSA_44_SECRET_KEY_LENGTH = 2560;
+export const ML_DSA_44_SIGNATURE_LENGTH = 2420;
+
+export const ML_DSA_65_PUBLIC_KEY_LENGTH = 1952;
+export const ML_DSA_65_SECRET_KEY_LENGTH = 4032;
+export const ML_DSA_65_SIGNATURE_LENGTH = 3309;
+
+export const ML_DSA_87_PUBLIC_KEY_LENGTH = 2592;
+export const ML_DSA_87_SECRET_KEY_LENGTH = 4896;
+export const ML_DSA_87_SIGNATURE_LENGTH = 4627;
+
+export const ERROR_ML_DSA_SEED_LENGTH = "ML-DSA: seed must be 32 bytes";
+export const ERROR_ML_DSA_CONTEXT =
+  "ML-DSA: context must be a Uint8Array of at most 255 bytes";
+export const ERROR_ML_DSA_MESSAGE = "ML-DSA: message must be a Uint8Array";
+export const ERROR_ML_DSA_44_PUBLIC_KEY =
+  "ML-DSA-44: public key must be 1312 bytes";
+export const ERROR_ML_DSA_44_SECRET_KEY =
+  "ML-DSA-44: secret key must be 2560 bytes";
+export const ERROR_ML_DSA_44_SIGNATURE =
+  "ML-DSA-44: signature must be 2420 bytes";
+export const ERROR_ML_DSA_65_PUBLIC_KEY =
+  "ML-DSA-65: public key must be 1952 bytes";
+export const ERROR_ML_DSA_65_SECRET_KEY =
+  "ML-DSA-65: secret key must be 4032 bytes";
+export const ERROR_ML_DSA_65_SIGNATURE =
+  "ML-DSA-65: signature must be 3309 bytes";
+export const ERROR_ML_DSA_87_PUBLIC_KEY =
+  "ML-DSA-87: public key must be 2592 bytes";
+export const ERROR_ML_DSA_87_SECRET_KEY =
+  "ML-DSA-87: secret key must be 4896 bytes";
+export const ERROR_ML_DSA_87_SIGNATURE =
+  "ML-DSA-87: signature must be 4627 bytes";
 
 export const ERROR_ML_KEM_PUBLIC_KEY =
   "ML-KEM-1024: invalid public key (expected 1568 bytes)";

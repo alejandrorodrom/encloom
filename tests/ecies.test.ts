@@ -8,6 +8,10 @@ import {
   deserialize,
   serialize,
 } from "../src/ecies.js";
+import {
+  encrypt as encryptInternal,
+  encryptSync as encryptSyncInternal,
+} from "../src/internal/ecies.js";
 import { compress, generateKeyPair, getPublic } from "../src/ecdsa.js";
 import { utf8ToBuffer } from "../src/helpers/encoding.js";
 import * as randomMod from "../src/random.js";
@@ -42,7 +46,7 @@ describe("ecies", () => {
       const privB = u8("0000000000000000000000000000000000000000000000000000000000000002");
       const pubB = getPublic(privB);
       const msg = u8("7061796c6f61642d656363727970746f2d6a73");
-      const enc = encryptSync(pubB, msg, {
+      const enc = encryptSyncInternal(pubB, msg, {
         ephemPrivateKey: u8("1111111111111111111111111111111111111111111111111111111111111111"),
         iv: u8("55555555555555555555555555555555"),
       });
@@ -75,7 +79,7 @@ describe("ecies", () => {
       const pubB = getPublic(privB);
       const ephem = u8("1111111111111111111111111111111111111111111111111111111111111111");
       const msg = u8("6173796e632d6563696573");
-      const enc = await encrypt(pubB, msg, {
+      const enc = await encryptInternal(pubB, msg, {
         ephemPrivateKey: ephem,
         iv: u8("66666666666666666666666666666666"),
       });
@@ -107,7 +111,7 @@ describe("ecies", () => {
         "0413cc28e4f453853be7e898d1df424bd98148d4e909394ae9608e97b04cd3bcd118408281daff7563690e0dadcae2f28bfca9459603eef3ede96f7edf2d24fc98",
       );
       const msg = u8("65636965732d706c61696e");
-      const enc = encryptSync(pub, msg, {
+      const enc = encryptSyncInternal(pub, msg, {
         iv: u8("de53d6f16a0cf6ebd5de73f804cf63ea"),
         ephemPrivateKey: u8("78d868fefb04f7436c8942e2563fd419e7ed6f3ca52b41f501f9d70d1e3b2aa5"),
       });
@@ -156,8 +160,8 @@ describe("ecies", () => {
         iv: u8("de53d6f16a0cf6ebd5de73f804cf63ea"),
         ephemPrivateKey: u8("78d868fefb04f7436c8942e2563fd419e7ed6f3ca52b41f501f9d70d1e3b2aa5"),
       };
-      const syncEnc = encryptSync(pub, msg, opts);
-      const asyncEnc = await encrypt(pub, msg, opts);
+      const syncEnc = encryptSyncInternal(pub, msg, opts);
+      const asyncEnc = await encryptInternal(pub, msg, opts);
       expect(hexOf(asyncEnc.iv)).toBe(hexOf(syncEnc.iv));
       expect(hexOf(asyncEnc.ephemPublicKey)).toBe(hexOf(syncEnc.ephemPublicKey));
       expect(hexOf(asyncEnc.mac)).toBe(hexOf(syncEnc.mac));
@@ -195,7 +199,7 @@ describe("ecies", () => {
     it("encryptSync throws when ephemeral private key is out of range", () => {
       const { publicKey } = generateKeyPair();
       const msg = utf8ToBuffer("x");
-      expect(() => encryptSync(publicKey, msg, { ephemPrivateKey: ZERO32 })).toThrow(
+      expect(() => encryptSyncInternal(publicKey, msg, { ephemPrivateKey: ZERO32 })).toThrow(
         ERROR_BAD_EPHEM_PRIVATE_KEY,
       );
     });

@@ -1,14 +1,21 @@
 export * from "./constants";
 export * from "./helpers";
-export * from "./aes";
 export * from "./aes-gcm";
 export * from "./ecdh";
 export * from "./ecdsa";
-export * from "./ecies";
 export * from "./hmac";
 export * from "./hkdf";
 export * from "./pbkdf2";
+export * from "./argon2";
+export * from "./scrypt";
 export * from "./xchacha";
 export * from "./random";
-export * from "./sha2";
+export {
+  sha256,
+  sha256Sync,
+  sha256Utf8Hex,
+  sha256Utf8HexSync,
+  sha512,
+  sha512Sync,
+} from "./sha2";
 export * from "./sha3";

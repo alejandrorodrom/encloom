@@ -40,7 +40,12 @@ describe("Go standard library interop (tests/interop/go)", () => {
     it("Go opens encloom payloads and encloom opens Go payloads", () => {
       const plaintext = utf8ToBuffer("interop: encloom <-> go");
 
-      const hybridKeys = hybridKem.generateKeyPair();
+      const hybridKeys = hybridKem.generateKeyPair(undefined, {
+        includeSeed: true,
+      });
+      if (hybridKeys.mlKemSeed === undefined) {
+        throw new Error("hybrid-kem generateKeyPair did not attach mlKemSeed");
+      }
       const hybridContext = utf8ToBuffer("example.com/interop/v2/k1");
       const hybridWire = hybridKem.serialize(
         hybridKem.encryptSync(hybridKeys.publicKey, plaintext, hybridContext),

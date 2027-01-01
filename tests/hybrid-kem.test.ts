@@ -24,6 +24,7 @@ import {
   HYBRID_KEM_WIRE_VERSION,
 } from "../src/constants.js";
 import { utf8ToBuffer } from "../src/helpers/encoding.js";
+import { encryptSync as encryptSyncInternal } from "../src/internal/hybrid-kem.js";
 import type {
   HybridEncrypted,
   HybridPublicKey,
@@ -94,21 +95,23 @@ describe("hybrid-kem", () => {
     expect(secretKey.ecdhSecretKey.length).toBe(48);
   });
 
-  it("exposes the 64-byte ML-KEM seed and regenerates the same ML-KEM keys from it", () => {
+  it("omits mlKemSeed by default and attaches it only with includeSeed", () => {
     const pair = generateKeyPair();
-    expect(pair.mlKemSeed.length).toBe(64);
-    const again = generateKeyPair(pair.mlKemSeed);
-    expect(again.mlKemSeed).toEqual(pair.mlKemSeed);
-    expect(again.publicKey.mlKemPublicKey).toEqual(pair.publicKey.mlKemPublicKey);
-    expect(again.secretKey.mlKemSecretKey).toEqual(pair.secretKey.mlKemSecretKey);
-    expect(again.publicKey.ecdhPublicKey).not.toEqual(pair.publicKey.ecdhPublicKey);
+    expect(pair.mlKemSeed).toBeUndefined();
+    const withSeed = generateKeyPair(undefined, { includeSeed: true });
+    expect(withSeed.mlKemSeed?.length).toBe(64);
+    const again = generateKeyPair(withSeed.mlKemSeed);
+    expect(again.mlKemSeed).toBeUndefined();
+    expect(again.publicKey.mlKemPublicKey).toEqual(withSeed.publicKey.mlKemPublicKey);
+    expect(again.secretKey.mlKemSecretKey).toEqual(withSeed.secretKey.mlKemSecretKey);
+    expect(again.publicKey.ecdhPublicKey).not.toEqual(withSeed.publicKey.ecdhPublicKey);
     expect(() => generateKeyPair(new Uint8Array(32))).toThrow(
       ERROR_ML_KEM_SEED_LENGTH,
     );
   });
 
   it("keeps secretKey and mlKemSeed out of JSON, inspect, keys, spread and structuredClone", () => {
-    const pair = generateKeyPair();
+    const pair = generateKeyPair(undefined, { includeSeed: true });
     expect(Object.keys(pair)).toEqual(["publicKey"]);
     expect(Object.keys(JSON.parse(JSON.stringify(pair)) as object)).toEqual(["publicKey"]);
     expect(Object.keys(pair.toJSON?.() ?? {})).toEqual(["publicKey"]);
@@ -121,7 +124,7 @@ describe("hybrid-kem", () => {
     const { secretKey, mlKemSeed } = pair;
     expect(secretKey.mlKemSecretKey.length).toBe(3168);
     expect(secretKey.ecdhSecretKey.length).toBe(48);
-    expect(mlKemSeed.length).toBe(64);
+    expect(mlKemSeed?.length).toBe(64);
     expect(() => {
       pair.mlKemSeed = new Uint8Array(64);
     }).toThrow(TypeError);
@@ -375,10 +378,10 @@ describe("hybrid-kem", () => {
         "ffffffffffffffffffffffffffffffffffffffffffffffffc7634d81f4372ddf581a0db248b0a77aecec196accc52973",
       );
       expect(() =>
-        encryptSync(publicKey, message, context, { ephemeralSecretKey: order }),
+        encryptSyncInternal(publicKey, message, context, { ephemeralSecretKey: order }),
       ).toThrow(ERROR_BAD_EPHEM_PRIVATE_KEY);
       expect(() =>
-        encryptSync(publicKey, message, context, {
+        encryptSyncInternal(publicKey, message, context, {
           ephemeralSecretKey: new Uint8Array(48).fill(0xff),
         }),
       ).toThrow(ERROR_BAD_EPHEM_PRIVATE_KEY);
@@ -386,15 +389,15 @@ describe("hybrid-kem", () => {
 
     it("validates test-only overrides", () => {
       expect(() =>
-        encryptSync(publicKey, message, context, { iv: new Uint8Array(16) }),
+        encryptSyncInternal(publicKey, message, context, { iv: new Uint8Array(16) }),
       ).toThrow(ERROR_HYBRID_KEM_IV_LENGTH);
       expect(() =>
-        encryptSync(publicKey, message, context, {
+        encryptSyncInternal(publicKey, message, context, {
           encapsMsg: new Uint8Array(16),
         }),
       ).toThrow(ERROR_ML_KEM_ENCAPS_MSG_LENGTH);
       expect(() =>
-        encryptSync(publicKey, message, context, {
+        encryptSyncInternal(publicKey, message, context, {
           ephemeralSecretKey: new Uint8Array(48),
         }),
       ).toThrow(ERROR_BAD_EPHEM_PRIVATE_KEY);
@@ -480,7 +483,7 @@ describe("hybrid-kem", () => {
     it("does not wipe caller-provided test overrides", () => {
       const ephemeralSecretKey = u8(vector.inputs.ephemeralSecretKey);
       const iv = u8(vector.inputs.iv);
-      const enc = encryptSync(publicKey, message, context, {
+      const enc = encryptSyncInternal(publicKey, message, context, {
         ephemeralSecretKey,
         iv,
       });
@@ -534,7 +537,7 @@ describe("hybrid-kem", () => {
     });
 
     it("encryptSync reproduces the vector output", () => {
-      const enc = encryptSync(recipient, u8(inputs.plaintext), u8(inputs.context), {
+      const enc = encryptSyncInternal(recipient, u8(inputs.plaintext), u8(inputs.context), {
         ephemeralSecretKey: u8(inputs.ephemeralSecretKey),
         encapsMsg: u8(inputs.encapsMsg),
         iv: u8(inputs.iv),

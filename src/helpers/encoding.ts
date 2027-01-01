@@ -1,7 +1,6 @@
 import {
   HEX_ENC,
   LENGTH_0,
-  LENGTH_16,
   type UTF8_ENC,
 } from "../constants";
 
@@ -173,26 +172,5 @@ export function base64UrlToBuffer(str: string): Uint8Array {
     throw new Error("base64UrlToBuffer: invalid length");
   }
   return base64ToBuffer(s);
-}
-
-/**
- * 16-byte AES-128 raw key from `utf8ToBuffer(key.padEnd(16, " "))`. Must yield exactly 16 UTF-8 bytes
- * (same constraint as Web Crypto `importKey("raw", …)` for AES-128).
- *
- * @deprecated Since 2.5. Space-padded passphrases are not a KDF. Derive a key with
- *   `pbkdf2` / `pbkdf2Sync` and encrypt with `aesGcmEncryptSync`. Removed in 3.0.
- * @param key Passphrase.
- * @returns 16 key bytes.
- * @throws {Error} UTF-8 length ≠ 16 after padding.
- */
-export function aes128StringKeyMaterial(key: string): Uint8Array {
-  const padded = key.padEnd(LENGTH_16, " ");
-  const bytes = textEncoder.encode(padded);
-  if (bytes.length !== LENGTH_16) {
-    throw new Error(
-      "aes128StringKeyMaterial: padded key must UTF-8 encode to exactly 16 bytes",
-    );
-  }
-  return bytes;
 }
 

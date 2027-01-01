@@ -16,7 +16,7 @@ import type {
   Pbkdf2Options,
   Pbkdf2Result,
 } from "./helpers/types";
-import { assert } from "./helpers/validators";
+import { assert } from "./internal/assert";
 import { wipe } from "./internal/bytes";
 import { randomBytes } from "./random";
 

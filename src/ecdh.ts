@@ -1,6 +1,7 @@
-import { Point, etc } from "@noble/secp256k1";
+import { secp256k1 } from "@noble/curves/secp256k1.js";
 import { checkPrivateKey, checkPublicKey } from "./helpers/validators";
 import { decompress } from "./ecdsa";
+import { wipe } from "./internal/bytes";
 
 /**
  * Derives a shared secret using ECDH over secp256k1.
@@ -15,8 +16,10 @@ export function derive(
   checkPrivateKey(privateKeyA);
   checkPublicKey(publicKeyB);
   const pub = decompress(publicKeyB);
-  const affine = Point.fromBytes(pub)
-    .multiply(etc.secretKeyToScalar(privateKeyA))
-    .toAffine();
-  return etc.numberToBytesBE(affine.x);
+  const point = secp256k1.getSharedSecret(privateKeyA, pub, false);
+  try {
+    return point.slice(1, 33);
+  } finally {
+    wipe(point);
+  }
 }

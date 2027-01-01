@@ -6,31 +6,31 @@ import {
   AES_GCM_TAG_LENGTH,
   EMPTY_BUFFER,
   ERROR_HPKE_DECRYPT,
-  ERROR_HPKE_ENCAPS_RANDOMNESS_LENGTH,
   ERROR_HPKE_ENCRYPTED,
   ERROR_HPKE_INPUT,
-  ERROR_HPKE_PUBLIC_KEY,
   ERROR_HPKE_SECRET_KEY,
   ERROR_HPKE_SEED_LENGTH,
   HPKE_AEAD_AES_256_GCM,
   HPKE_ENC_LENGTH,
-  HPKE_ENCAPS_RANDOMNESS_LENGTH,
   HPKE_KDF_HKDF_SHA384,
   HPKE_KEM_MLKEM1024_P384,
   HPKE_KEY_LENGTH,
   HPKE_MODE_BASE,
   HPKE_NONCE_LENGTH,
-  HPKE_PUBLIC_KEY_LENGTH,
   HPKE_SECRET_KEY_LENGTH,
   HPKE_SERIALIZED_MIN_LENGTH,
 } from "./constants";
 import { concatBuffers, utf8ToBuffer } from "./helpers/encoding";
-import type { HpkeEncrypted, HpkeEncryptOpts, HpkeKeyPair } from "./helpers/types";
-import { assert } from "./helpers/validators";
+import type { HpkeEncrypted, HpkeKeyPair } from "./helpers/types";
+import { assert } from "./internal/assert";
 import { isBytesOfLength, wipe } from "./internal/bytes";
+import {
+  encrypt as encryptInternal,
+  encryptSync as encryptSyncInternal,
+} from "./internal/hpke";
 import { attachSecrets } from "./internal/secrets";
 
-export type { HpkeEncrypted, HpkeEncryptOpts, HpkeKeyPair } from "./helpers/types";
+export type { HpkeEncrypted, HpkeKeyPair } from "./helpers/types";
 
 const HPKE_VERSION_LABEL = utf8ToBuffer("HPKE-v1");
 
@@ -154,50 +154,16 @@ export function generateKeyPair(seed?: Uint8Array): HpkeKeyPair {
  * @param context HPKE `info`: application-chosen bytes bound to the key schedule
  *   (may be empty). The decrypting side must pass the same bytes.
  * @param aad Optional additional authenticated data (defaults to empty).
- * @param opts Test-only `encapsRandomness` (80 bytes, `ikmE` in the draft vectors).
- *   Fixing it makes the output deterministic — never use in production.
  * @returns `enc` (1665 bytes) and `ciphertext` (plaintext length + 16-byte tag).
- * @throws {Error} Invalid public key, non-byte inputs, or invalid test randomness.
+ * @throws {Error} Invalid public key or non-byte inputs.
  */
 export function encryptSync(
   recipientPublicKey: Uint8Array,
   plaintext: Uint8Array,
   context: Uint8Array,
   aad?: Uint8Array,
-  opts?: Partial<HpkeEncryptOpts>,
 ): HpkeEncrypted {
-  assert(
-    isBytesOfLength(recipientPublicKey, HPKE_PUBLIC_KEY_LENGTH),
-    ERROR_HPKE_PUBLIC_KEY,
-  );
-  assertInputs([plaintext, context], aad);
-  const randomness = opts?.encapsRandomness;
-  if (randomness !== undefined) {
-    assert(
-      isBytesOfLength(randomness, HPKE_ENCAPS_RANDOMNESS_LENGTH),
-      ERROR_HPKE_ENCAPS_RANDOMNESS_LENGTH,
-    );
-  }
-
-  let enc: Uint8Array;
-  let sharedSecret: Uint8Array;
-  try {
-    ({ cipherText: enc, sharedSecret } = ml_kem1024_p384.encapsulate(
-      recipientPublicKey,
-      randomness,
-    ));
-  } catch (cause) {
-    throw new Error(ERROR_HPKE_PUBLIC_KEY, { cause });
-  }
-  let key: Uint8Array | undefined;
-  let baseNonce: Uint8Array | undefined;
-  try {
-    ({ key, baseNonce } = keySchedule(sharedSecret, context));
-    const ciphertext = gcm(key, baseNonce, aad ?? EMPTY_BUFFER).encrypt(plaintext);
-    return { enc, ciphertext };
-  } finally {
-    wipe(sharedSecret, key, baseNonce);
-  }
+  return encryptSyncInternal(recipientPublicKey, plaintext, context, aad);
 }
 
 /**
@@ -208,9 +174,8 @@ export async function encrypt(
   plaintext: Uint8Array,
   context: Uint8Array,
   aad?: Uint8Array,
-  opts?: Partial<HpkeEncryptOpts>,
 ): Promise<HpkeEncrypted> {
-  return encryptSync(recipientPublicKey, plaintext, context, aad, opts);
+  return encryptInternal(recipientPublicKey, plaintext, context, aad);
 }
 
 /**

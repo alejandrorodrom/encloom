@@ -1,7 +1,8 @@
-import { ripemd160 as ripemd160Noble } from "@noble/hashes/legacy.js";
 import { sha256 as sha256Noble } from "@noble/hashes/sha2.js";
 import { bufferToHex, utf8ToBuffer } from "./helpers/encoding";
 import { sha512 as sha512Async, sha512Sync } from "./internal/sha512";
+
+export { ripemd160, ripemd160Sync } from "./ripemd160";
 
 /**
  * Computes SHA-256 digest.
@@ -46,24 +47,3 @@ export async function sha512(msg: Uint8Array): Promise<Uint8Array> {
 }
 
 export { sha512Sync };
-
-/**
- * Computes RIPEMD-160 digest.
- * @deprecated Since 2.5. 160-bit digest (~80-bit collision resistance). Use SHA-256
- *   unless you need legacy Bitcoin addresses. Removed or moved to a legacy subpath in 3.0.
- * @param msg Input bytes.
- * @returns RIPEMD-160 digest bytes.
- */
-export async function ripemd160(msg: Uint8Array): Promise<Uint8Array> {
-  return ripemd160Noble(msg);
-}
-
-/**
- * Computes RIPEMD-160 digest.
- * @deprecated Since 2.5. See {@link ripemd160}. Removed or moved to a legacy subpath in 3.0.
- * @param msg Input bytes.
- * @returns RIPEMD-160 digest bytes.
- */
-export function ripemd160Sync(msg: Uint8Array): Uint8Array {
-  return ripemd160Noble(msg);
-}

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  aes128StringKeyMaterial,
   base64UrlToBuffer,
   bufferToBase64Url,
   bufferToHex,
@@ -51,20 +50,6 @@ describe("encoding", () => {
 
   it("hexToNumber", () => {
     expect(hexToNumber("0xff")).toBe(255);
-  });
-
-  describe("aes128StringKeyMaterial", () => {
-    it("accepts 16 ASCII bytes after padEnd", () => {
-      expect(aes128StringKeyMaterial("short")).toEqual(
-        utf8ToBuffer("short           "),
-      );
-    });
-
-    it("throws when padded UTF-8 is not exactly 16 bytes", () => {
-      expect(() => aes128StringKeyMaterial("ñ".repeat(9))).toThrow(
-        /exactly 16 bytes/,
-      );
-    });
   });
 
   describe("base64UrlToBuffer", () => {

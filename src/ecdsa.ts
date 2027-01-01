@@ -1,13 +1,12 @@
-import { hmac } from "@noble/hashes/hmac.js";
-import { sha256 } from "@noble/hashes/sha2.js";
-import * as secp from "@noble/secp256k1";
+import { secp256k1 } from "@noble/curves/secp256k1.js";
 import {
   ERROR_BAD_SIGNATURE,
   PREFIXED_DECOMPRESSED_LENGTH,
   PREFIXED_KEY_LENGTH,
 } from "./constants";
-import { derDecodeEcdsaSignature, derEncodeEcdsaSignature } from "./internal/der";
 import type { EcdsaSignOpts, KeyPair } from "./helpers/types";
+import { derDecodeEcdsaSignature, derEncodeEcdsaSignature } from "./internal/der";
+import { attachSecrets } from "./internal/secrets";
 import {
   isCompressed,
   isDecompressed,
@@ -19,16 +18,16 @@ import {
   checkPublicKey,
 } from "./helpers/validators";
 
-secp.hashes.sha256 = sha256;
-secp.hashes.hmacSha256 = (key: Uint8Array, msg: Uint8Array) =>
-  hmac(sha256, key, msg);
+function wantLowS(opts?: EcdsaSignOpts): boolean {
+  return opts?.lowS !== false;
+}
 
 /**
  * Generates a random secp256k1 private key.
  * @returns Private key bytes (32 bytes).
  */
 export function generatePrivate(): Uint8Array {
-  return secp.utils.randomSecretKey();
+  return secp256k1.utils.randomSecretKey();
 }
 
 /**
@@ -44,7 +43,7 @@ export function compress(publicKey: Uint8Array): Uint8Array {
   if (publicKey.length === PREFIXED_DECOMPRESSED_LENGTH) {
     checkPublicKey(publicKey);
   }
-  return secp.Point.fromBytes(publicKey).toBytes(true);
+  return secp256k1.Point.fromBytes(publicKey).toBytes(true);
 }
 
 /**
@@ -62,7 +61,7 @@ export function decompress(publicKey: Uint8Array): Uint8Array {
   if (publicKey.length === PREFIXED_KEY_LENGTH) {
     checkPublicKey(publicKey);
   }
-  return secp.Point.fromBytes(publicKey).toBytes(false);
+  return secp256k1.Point.fromBytes(publicKey).toBytes(false);
 }
 
 /**
@@ -72,7 +71,7 @@ export function decompress(publicKey: Uint8Array): Uint8Array {
  */
 export function getPublic(privateKey: Uint8Array): Uint8Array {
   checkPrivateKey(privateKey);
-  return secp.getPublicKey(privateKey, false);
+  return secp256k1.getPublicKey(privateKey, false);
 }
 
 /**
@@ -82,20 +81,19 @@ export function getPublic(privateKey: Uint8Array): Uint8Array {
  */
 export function getPublicCompressed(privateKey: Uint8Array): Uint8Array {
   checkPrivateKey(privateKey);
-  return secp.getPublicKey(privateKey, true);
+  return secp256k1.getPublicKey(privateKey, true);
 }
 
 /**
  * Generates a secp256k1 key pair.
- * Unlike PQ / P-384 pairs, `privateKey` is enumerable: `JSON.stringify`,
- * `Object.keys` and object spread include it. Do not log or serialize the pair.
- * Sealing `privateKey` the same way as the other modules is planned for 3.0.
+ * `privateKey` is non-enumerable and read-only: `JSON.stringify`, `console.log` (Node),
+ * `Object.keys`, spread and `structuredClone` only see `publicKey`.
  * @returns Object with private and public key bytes.
  */
 export function generateKeyPair(): KeyPair {
   const privateKey = generatePrivate();
   const publicKey = getPublic(privateKey);
-  return { privateKey, publicKey };
+  return attachSecrets({ publicKey }, { privateKey });
 }
 
 /**
@@ -119,8 +117,8 @@ export function signatureExport(sig: Uint8Array): Uint8Array {
  * @param privateKey Private key bytes (32 bytes).
  * @param msg Message digest bytes.
  * @param rsvSig If true, returns recovered format (65 bytes); otherwise compact format (64 bytes).
- * @param opts Optional `{ lowS }`. Default `lowS: false` (2.4-compatible). Pass `lowS: true`
- *   to emit the canonical low-S form required by BIP-62 / BIP-146 and EIP-2. 3.0 will default to `true`.
+ * @param opts Optional `{ lowS }`. Default `lowS: true` emits the canonical low-S form
+ *   required by BIP-62 / BIP-146 and EIP-2. Pass `{ lowS: false }` to allow high-S.
  * @returns Signature bytes.
  */
 export function sign(
@@ -131,10 +129,10 @@ export function sign(
 ): Uint8Array {
   checkPrivateKey(privateKey);
   checkMessage(msg);
-  return secp.sign(msg, privateKey, {
+  return secp256k1.sign(msg, privateKey, {
     prehash: false,
     format: rsvSig ? "recovered" : "compact",
-    lowS: opts?.lowS === true,
+    lowS: wantLowS(opts),
   });
 }
 
@@ -151,8 +149,8 @@ export function recover(
   compressed = false
 ): Uint8Array {
   checkMessage(msg);
-  const pub = secp.recoverPublicKey(sig, msg, { prehash: false });
-  return secp.Point.fromBytes(pub).toBytes(compressed);
+  const pub = secp256k1.recoverPublicKey(sig, msg, { prehash: false });
+  return secp256k1.Point.fromBytes(pub).toBytes(compressed);
 }
 
 /**
@@ -160,8 +158,8 @@ export function recover(
  * @param publicKey Public key bytes.
  * @param msg Message digest bytes.
  * @param sig Signature bytes in DER, compact, or recovered format.
- * @param opts Optional `{ lowS }`. Default `lowS: false` accepts both `s` and `n - s`.
- *   Pass `lowS: true` to reject high-S signatures (BIP-62 / BIP-146 / EIP-2). 3.0 will default to `true`.
+ * @param opts Optional `{ lowS }`. Default `lowS: true` rejects high-S signatures
+ *   (BIP-62 / BIP-146 / EIP-2). Pass `{ lowS: false }` to accept both `s` and `n - s`.
  * @throws Error when signature is invalid.
  */
 export function verify(
@@ -186,10 +184,10 @@ export function verify(
     format = sig.length === 65 ? "recovered" : "compact";
   }
 
-  const ok = secp.verify(sigBytes, msg, publicKey, {
+  const ok = secp256k1.verify(sigBytes, msg, publicKey, {
     prehash: false,
     format,
-    lowS: opts?.lowS === true,
+    lowS: wantLowS(opts),
   });
   if (!ok) throw new Error(ERROR_BAD_SIGNATURE);
 }

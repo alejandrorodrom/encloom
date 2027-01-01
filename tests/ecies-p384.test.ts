@@ -21,6 +21,7 @@ import {
   ERROR_HYBRID_KEM_DECRYPT,
 } from "../src/constants.js";
 import { utf8ToBuffer } from "../src/helpers/encoding.js";
+import { encryptSync as encryptSyncInternal } from "../src/internal/ecies-p384.js";
 import type { EciesP384Encrypted } from "../src/ecies-p384.js";
 import {
   decrypt,
@@ -335,10 +336,10 @@ describe("ecies-p384", () => {
         "ffffffffffffffffffffffffffffffffffffffffffffffffc7634d81f4372ddf581a0db248b0a77aecec196accc52973",
       );
       expect(() =>
-        encryptSync(publicKey, message, context, { ephemeralSecretKey: order }),
+        encryptSyncInternal(publicKey, message, context, { ephemeralSecretKey: order }),
       ).toThrow(ERROR_BAD_EPHEM_PRIVATE_KEY);
       expect(() =>
-        encryptSync(publicKey, message, context, {
+        encryptSyncInternal(publicKey, message, context, {
           ephemeralSecretKey: new Uint8Array(48).fill(0xff),
         }),
       ).toThrow(ERROR_BAD_EPHEM_PRIVATE_KEY);
@@ -346,10 +347,10 @@ describe("ecies-p384", () => {
 
     it("validates test-only overrides", () => {
       expect(() =>
-        encryptSync(publicKey, message, context, { iv: new Uint8Array(16) }),
+        encryptSyncInternal(publicKey, message, context, { iv: new Uint8Array(16) }),
       ).toThrow(ERROR_ECIES_P384_IV_LENGTH);
       expect(() =>
-        encryptSync(publicKey, message, context, {
+        encryptSyncInternal(publicKey, message, context, {
           ephemeralSecretKey: new Uint8Array(48),
         }),
       ).toThrow(ERROR_BAD_EPHEM_PRIVATE_KEY);
@@ -400,7 +401,7 @@ describe("ecies-p384", () => {
     it("does not wipe caller-provided test overrides", () => {
       const ephemeralSecretKey = u8(vector.inputs.ephemeralSecretKey);
       const iv = u8(vector.inputs.iv);
-      const enc = encryptSync(publicKey, message, context, {
+      const enc = encryptSyncInternal(publicKey, message, context, {
         ephemeralSecretKey,
         iv,
       });
@@ -438,7 +439,7 @@ describe("ecies-p384", () => {
     });
 
     it("encryptSync reproduces the vector output", () => {
-      const enc = encryptSync(recipient, u8(inputs.plaintext), u8(inputs.context), {
+      const enc = encryptSyncInternal(recipient, u8(inputs.plaintext), u8(inputs.context), {
         ephemeralSecretKey: u8(inputs.ephemeralSecretKey),
         iv: u8(inputs.iv),
       });

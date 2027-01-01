@@ -1,3 +1,4 @@
+import { inspect } from "node:util";
 import { describe, expect, it } from "vitest";
 import { sha256Sync } from "../src/sha2.js";
 import {
@@ -247,6 +248,25 @@ describe("ecdsa", () => {
       expect(kp.publicKey.length).toBe(65);
     });
 
+    it("keeps privateKey out of JSON, inspect, keys, spread and structuredClone", () => {
+      const pair = generateKeyPair();
+      expect(Object.keys(pair)).toEqual(["publicKey"]);
+      expect(Object.keys(JSON.parse(JSON.stringify(pair)) as object)).toEqual(["publicKey"]);
+      expect(Object.keys(pair.toJSON?.() ?? {})).toEqual(["publicKey"]);
+      expect(inspect(pair, { depth: Infinity })).not.toMatch(/privateKey|PrivateKey/);
+      expect(inspect(pair, { showHidden: true, depth: Infinity })).not.toMatch(
+        /privateKey|PrivateKey/,
+      );
+      expect(Object.keys({ ...pair })).toEqual(["publicKey"]);
+      expect(Object.keys(structuredClone(pair))).toEqual(["publicKey"]);
+      const { privateKey } = pair;
+      expect(privateKey.length).toBe(32);
+      expect(() => {
+        pair.privateKey = new Uint8Array(32);
+      }).toThrow(TypeError);
+      expect(pair.privateKey).toBe(privateKey);
+    });
+
     it("isCompressed(pubC)", () => {
       expect(isCompressed(pubC)).toBe(true);
     });
@@ -407,18 +427,59 @@ describe("ecdsa", () => {
       return s > n / 2n;
     }
 
-    it("keeps 2.4 default: high-S and n-s variants still verify", () => {
+    it("defaults to low-S: sign emits low-S and verify rejects high-S", () => {
       const { privateKey, publicKey } = generateKeyPair();
       const msg = sha256Sync(utf8ToBuffer("lows-default"));
-      let compact = sign(privateKey, msg, false);
-      if (!isHighS(compact)) compact = flipS(compact);
-      expect(isHighS(compact)).toBe(true);
+      const compact = sign(privateKey, msg, false);
+      expect(isHighS(compact)).toBe(false);
       expect(() => {
         verify(publicKey, msg, compact);
       }).not.toThrow();
       expect(() => {
         verify(publicKey, msg, flipS(compact));
+      }).toThrow(ERROR_BAD_SIGNATURE);
+    });
+
+    it("lowS: false keeps the 2.x behaviour and accepts high-S", () => {
+      const { privateKey, publicKey } = generateKeyPair();
+      const msg = sha256Sync(utf8ToBuffer("lows-legacy"));
+      let compact = sign(privateKey, msg, false, { lowS: false });
+      if (!isHighS(compact)) compact = flipS(compact);
+      expect(isHighS(compact)).toBe(true);
+      expect(() => {
+        verify(publicKey, msg, compact, { lowS: false });
       }).not.toThrow();
+      expect(() => {
+        verify(publicKey, msg, flipS(compact), { lowS: false });
+      }).not.toThrow();
+    });
+
+    it("rejects Wycheproof BER / missing-zero DER signatures", () => {
+      const publicKey = u8(
+        "04b838ff44e5bc177bf21189d0766082fc9d843226887fc9760371100b7ee20a6ff0c9d75bfba7b31a6bca1974496eeb56de357071955d83c4b1badaa0b21832e9",
+      );
+      const digest = sha256Sync(u8("313233343030"));
+      const canonical = u8(
+        "3046022100813ef79ccefa9a56f7ba805f0e478584fe5f0dd5f567bc09b5123ccbc9832365022100900e75ad233fcc908509dbff5922647db37c21f4afd3203ae8dc4ae7794b0f87",
+      );
+      expect(() => {
+        verify(publicKey, digest, canonical, { lowS: false });
+      }).not.toThrow();
+      const ber = [
+        "30440220813ef79ccefa9a56f7ba805f0e478584fe5f0dd5f567bc09b5123ccbc983236502206ff18a52dcc0336f7af62400a6dd9b810732baf1ff758000d6f613a556eb31ba",
+        "308145022100813ef79ccefa9a56f7ba805f0e478584fe5f0dd5f567bc09b5123ccbc983236502206ff18a52dcc0336f7af62400a6dd9b810732baf1ff758000d6f613a556eb31ba",
+        "30820045022100813ef79ccefa9a56f7ba805f0e478584fe5f0dd5f567bc09b5123ccbc983236502206ff18a52dcc0336f7af62400a6dd9b810732baf1ff758000d6f613a556eb31ba",
+        "3045022100813ef79ccefa9a56f7ba805f0e478584fe5f0dd5f567bc09b5123ccbc983236502206ff18a52dcc0336f7af62400a6dd9b810732baf1ff758000d6f613a556eb31ba0000",
+        "304602812100813ef79ccefa9a56f7ba805f0e478584fe5f0dd5f567bc09b5123ccbc983236502206ff18a52dcc0336f7af62400a6dd9b810732baf1ff758000d6f613a556eb31ba",
+        "30470282002100813ef79ccefa9a56f7ba805f0e478584fe5f0dd5f567bc09b5123ccbc983236502206ff18a52dcc0336f7af62400a6dd9b810732baf1ff758000d6f613a556eb31ba",
+        "3046022100813ef79ccefa9a56f7ba805f0e478584fe5f0dd5f567bc09b5123ccbc98323650281206ff18a52dcc0336f7af62400a6dd9b810732baf1ff758000d6f613a556eb31ba",
+        "3047022100813ef79ccefa9a56f7ba805f0e478584fe5f0dd5f567bc09b5123ccbc9832365028200206ff18a52dcc0336f7af62400a6dd9b810732baf1ff758000d6f613a556eb31ba",
+      ];
+      for (const sig of ber) {
+        expect(() => {
+          verify(publicKey, digest, u8(sig));
+        }).toThrow();
+      }
     });
 
     it("lowS: true rejects high-S and n-s, and sign emits low-S", () => {
