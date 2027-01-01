@@ -21,7 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - **Dev tooling:** `eslint` **10.15.0** → **10.17.0**, `typescript-eslint` **8.72.2** → **8.79.0**, `globals` **17.14.0** → **17.15.1**, and `@types/node` **26.6.6** → **26.6.12**.
-- **Docs:** README `encloom/ecies-p384` `encrypt` / `encryptSync` parameter is `recipient`, matching the code. The `node:crypto` backend example requires a 97-byte uncompressed public key (`0x04 ‖ X ‖ Y`), a non-empty `context`, and a ciphertext of at least 16 bytes. CodeQL import advice lists `encloom/ecies-p384` with the other subpaths that do not use secp256k1.
+- **Docs:** README `encloom/ecies-p384` `encrypt` / `encryptSync` parameter is `recipient`, matching the code. The `node:crypto` backend example requires a 97-byte uncompressed public key (`0x04 ‖ X ‖ Y`), a non-empty `context`, and a ciphertext of at least 16 bytes. CodeQL import advice lists `encloom/ecies-p384` with the other subpaths that do not use secp256k1. Persist an `alg` field next to each message (`ECIES_P384_SUITE` / `HYBRID_KEM_SUITE`): `ecies-p384` and `hybrid-kem` serialized payloads both start with version `0x01`.
 - **Tests:** `ecies-p384` and `hybrid-kem` reject a P-384 secret scalar outside `[1, n-1]` and the point at infinity; each suite refuses to open the other's payload.
 - **Publish:** GitHub Release notes are taken from the matching `CHANGELOG.md` section.
 
