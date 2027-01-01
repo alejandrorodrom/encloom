@@ -1,6 +1,4 @@
 import { gcm } from "@noble/ciphers/aes.js";
-import { expand, extract } from "@noble/hashes/hkdf.js";
-import { sha384 } from "@noble/hashes/sha2.js";
 import { ml_kem1024_p384 } from "@noble/post-quantum/hybrid.js";
 import {
   AES_GCM_TAG_LENGTH,
@@ -14,106 +12,33 @@ import {
   HPKE_ENC_LENGTH,
   HPKE_KDF_HKDF_SHA384,
   HPKE_KEM_MLKEM1024_P384,
-  HPKE_KEY_LENGTH,
-  HPKE_MODE_BASE,
-  HPKE_NONCE_LENGTH,
   HPKE_SECRET_KEY_LENGTH,
   HPKE_SERIALIZED_MIN_LENGTH,
   HPKE_V2_SERIALIZED_MIN_LENGTH,
   HPKE_WIRE_VERSION_V2,
 } from "./constants";
-import { concatBuffers, utf8ToBuffer } from "./helpers/encoding";
-import type { HpkeEncrypted, HpkeKeyPair } from "./helpers/types";
+import { concatBuffers } from "./helpers/encoding";
+import type {
+  HpkeEncrypted,
+  HpkeKeyPair,
+  HpkePublicKey,
+  HpkeSecretKey,
+} from "./helpers/types";
 import { assert } from "./internal/assert";
 import { isBytesOfLength, wipe } from "./internal/bytes";
 import {
   encrypt as encryptInternal,
   encryptSync as encryptSyncInternal,
 } from "./internal/hpke";
+import { hpkeKeySchedule } from "./internal/kdf";
 import { attachSecrets } from "./internal/secrets";
+import { fail } from "./internal/errors";
+import { i2osp2, readU16 } from "./internal/wire";
 
 export type { HpkeEncrypted, HpkeKeyPair } from "./helpers/types";
 
-const HPKE_VERSION_LABEL = utf8ToBuffer("HPKE-v1");
-
-function i2osp2(value: number): Uint8Array {
-  return new Uint8Array([(value >> 8) & 0xff, value & 0xff]);
-}
-
-function readU16(bytes: Uint8Array, offset: number): number {
-  return ((bytes[offset] ?? 0) << 8) | (bytes[offset + 1] ?? 0);
-}
-
 const HPKE_V2_HEADER_LENGTH = 7;
 const HPKE_V2_ENC_END = HPKE_V2_HEADER_LENGTH + HPKE_ENC_LENGTH;
-
-const SUITE_ID = concatBuffers(
-  utf8ToBuffer("HPKE"),
-  i2osp2(HPKE_KEM_MLKEM1024_P384),
-  i2osp2(HPKE_KDF_HKDF_SHA384),
-  i2osp2(HPKE_AEAD_AES_256_GCM),
-);
-
-const LABEL_PSK_ID_HASH = utf8ToBuffer("psk_id_hash");
-const LABEL_INFO_HASH = utf8ToBuffer("info_hash");
-const LABEL_SECRET = utf8ToBuffer("secret");
-const LABEL_KEY = utf8ToBuffer("key");
-const LABEL_BASE_NONCE = utf8ToBuffer("base_nonce");
-
-function labeledExtract(
-  salt: Uint8Array,
-  label: Uint8Array,
-  ikm: Uint8Array,
-): Uint8Array {
-  const labeledIkm = concatBuffers(HPKE_VERSION_LABEL, SUITE_ID, label, ikm);
-  try {
-    return extract(sha384, labeledIkm, salt);
-  } finally {
-    wipe(labeledIkm);
-  }
-}
-
-function labeledExpand(
-  prk: Uint8Array,
-  label: Uint8Array,
-  info: Uint8Array,
-  length: number,
-): Uint8Array {
-  const labeledInfo = concatBuffers(
-    i2osp2(length),
-    HPKE_VERSION_LABEL,
-    SUITE_ID,
-    label,
-    info,
-  );
-  return expand(sha384, prk, labeledInfo, length);
-}
-
-/** RFC 9180 KeySchedule for mode Base (no PSK). */
-function keySchedule(
-  sharedSecret: Uint8Array,
-  info: Uint8Array,
-): { key: Uint8Array; baseNonce: Uint8Array } {
-  const keyScheduleContext = concatBuffers(
-    new Uint8Array([HPKE_MODE_BASE]),
-    labeledExtract(EMPTY_BUFFER, LABEL_PSK_ID_HASH, EMPTY_BUFFER),
-    labeledExtract(EMPTY_BUFFER, LABEL_INFO_HASH, info),
-  );
-  const secret = labeledExtract(sharedSecret, LABEL_SECRET, EMPTY_BUFFER);
-  try {
-    return {
-      key: labeledExpand(secret, LABEL_KEY, keyScheduleContext, HPKE_KEY_LENGTH),
-      baseNonce: labeledExpand(
-        secret,
-        LABEL_BASE_NONCE,
-        keyScheduleContext,
-        HPKE_NONCE_LENGTH,
-      ),
-    };
-  } finally {
-    wipe(secret);
-  }
-}
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object";
@@ -151,7 +76,10 @@ export function generateKeyPair(seed?: Uint8Array): HpkeKeyPair {
     assert(isBytesOfLength(seed, HPKE_SECRET_KEY_LENGTH), ERROR_HPKE_SEED_LENGTH);
   }
   const { publicKey, secretKey } = ml_kem1024_p384.keygen(seed);
-  return attachSecrets({ publicKey }, { secretKey });
+  return attachSecrets(
+    { publicKey: publicKey as HpkePublicKey },
+    { secretKey: secretKey as HpkeSecretKey },
+  );
 }
 
 /**
@@ -218,10 +146,10 @@ export function decryptSync(
   let baseNonce: Uint8Array | undefined;
   try {
     sharedSecret = ml_kem1024_p384.decapsulate(encrypted.enc, recipientSecretKey);
-    ({ key, baseNonce } = keySchedule(sharedSecret, context));
+    ({ key, baseNonce } = hpkeKeySchedule(sharedSecret, context));
     return gcm(key, baseNonce, aad ?? EMPTY_BUFFER).decrypt(encrypted.ciphertext);
   } catch {
-    throw new Error(ERROR_HPKE_DECRYPT);
+    fail(ERROR_HPKE_DECRYPT);
   } finally {
     wipe(sharedSecret, key, baseNonce);
   }

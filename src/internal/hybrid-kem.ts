@@ -1,6 +1,4 @@
 import { gcm } from "@noble/ciphers/aes.js";
-import { hkdf } from "@noble/hashes/hkdf.js";
-import { sha384 } from "@noble/hashes/sha2.js";
 import { ml_kem1024 } from "@noble/post-quantum/ml-kem.js";
 import {
   ERROR_BAD_EPHEM_PRIVATE_KEY,
@@ -10,16 +8,15 @@ import {
   ERROR_HYBRID_KEM_PUBLIC_KEY,
   ERROR_ML_KEM_ENCAPS_MSG_LENGTH,
   HYBRID_KEM_IV_LENGTH,
-  HYBRID_KEM_KEY_LENGTH,
-  HYBRID_KEM_SUITE,
   ML_KEM_1024_PUBLIC_KEY_LENGTH,
   ML_KEM_ENCAPS_MSG_LENGTH,
 } from "../constants";
-import { concatBuffers, utf8ToBuffer } from "../helpers/encoding";
 import type { HybridEncrypted, HybridPublicKey } from "../helpers/types";
 import { randomBytes } from "../random";
 import { assert } from "./assert";
 import { isBytesOfLength, wipe } from "./bytes";
+import { fail } from "./errors";
+import { deriveHybridKemKey } from "./kdf";
 import {
   ecdhX,
   isP384SecretKey,
@@ -34,8 +31,6 @@ export interface HybridKemTestOverrides {
   encapsMsg?: Uint8Array;
   iv?: Uint8Array;
 }
-
-const HKDF_SALT = /* @__PURE__ */ utf8ToBuffer(HYBRID_KEM_SUITE);
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object";
@@ -55,28 +50,6 @@ function assertContext(context: Uint8Array): void {
     context instanceof Uint8Array && context.length > 0,
     ERROR_HYBRID_KEM_CONTEXT,
   );
-}
-
-function deriveKey(
-  ssKem: Uint8Array,
-  ssEcdh: Uint8Array,
-  mlKemCiphertext: Uint8Array,
-  ephemeralPublicKey: Uint8Array,
-  recipientEcdhPublicKey: Uint8Array,
-  context: Uint8Array,
-): Uint8Array {
-  const ikm = concatBuffers(
-    ssKem,
-    ssEcdh,
-    mlKemCiphertext,
-    ephemeralPublicKey,
-    recipientEcdhPublicKey,
-  );
-  try {
-    return hkdf(sha384, ikm, HKDF_SALT, context, HYBRID_KEM_KEY_LENGTH);
-  } finally {
-    wipe(ikm);
-  }
 }
 
 function resolveEphemeralSecretKey(opts?: HybridKemTestOverrides): {
@@ -126,9 +99,9 @@ export function encryptSync(
       mlKemCiphertext = encapsulation.cipherText;
       ssKem = encapsulation.sharedSecret;
     } catch (cause) {
-      throw new Error(ERROR_HYBRID_KEM_PUBLIC_KEY, { cause });
+      fail(ERROR_HYBRID_KEM_PUBLIC_KEY, { cause });
     }
-    key = deriveKey(
+    key = deriveHybridKemKey(
       ssKem,
       ssEcdh,
       mlKemCiphertext,

@@ -2,21 +2,20 @@ import {
   aesCbcEncrypt,
   aesCbcEncryptSync,
 } from "./aes-cbc";
-import { derive } from "../ecdh";
-import { decompress, getPublic } from "../ecdsa";
+import { getPublic } from "../ecdsa";
 import type { Encrypted } from "../helpers/types";
 import { concatBuffers } from "../helpers/encoding";
 import { isValidPrivateKey } from "../helpers/validators";
 import { hmacSha256Sign, hmacSha256SignSync } from "../hmac";
 import { randomBytes } from "../random";
-import { sha512, sha512Sync } from "./sha512";
 import { wipe } from "./bytes";
+import { getEciesKeys, getEciesKeysSync } from "./ecies-kdf";
 import {
   ERROR_BAD_EPHEM_PRIVATE_KEY,
   IV_LENGTH,
   KEY_LENGTH,
-  LENGTH_0,
 } from "../constants";
+import { fail } from "./errors";
 
 /** Test-only overrides. Not part of the public `encloom/ecies` API. */
 export interface EciesTestOverrides {
@@ -24,55 +23,11 @@ export interface EciesTestOverrides {
   ephemPrivateKey?: Uint8Array;
 }
 
-function getSharedKey(privateKey: Uint8Array, publicKey: Uint8Array) {
-  const pub = decompress(publicKey);
-  return derive(privateKey, pub);
-}
-
-function getEncryptionKey(hash: Uint8Array) {
-  return hash.slice(LENGTH_0, KEY_LENGTH);
-}
-
-function getMacKey(hash: Uint8Array) {
-  return hash.slice(KEY_LENGTH);
-}
-
-async function getEciesKeys(
-  privateKey: Uint8Array,
-  publicKey: Uint8Array
-): Promise<{ encryptionKey: Uint8Array; macKey: Uint8Array }> {
-  const sharedKey = getSharedKey(privateKey, publicKey);
-  try {
-    const hash = await sha512(sharedKey);
-    try {
-      return { encryptionKey: getEncryptionKey(hash), macKey: getMacKey(hash) };
-    } finally {
-      wipe(hash);
-    }
-  } finally {
-    wipe(sharedKey);
-  }
-}
-
-function getEciesKeysSync(privateKey: Uint8Array, publicKey: Uint8Array) {
-  const sharedKey = getSharedKey(privateKey, publicKey);
-  try {
-    const hash = sha512Sync(sharedKey);
-    try {
-      return { encryptionKey: getEncryptionKey(hash), macKey: getMacKey(hash) };
-    } finally {
-      wipe(hash);
-    }
-  } finally {
-    wipe(sharedKey);
-  }
-}
-
 function getEphemKeyPair(opts?: EciesTestOverrides) {
   const fixed = opts?.ephemPrivateKey;
   if (fixed !== undefined) {
     if (!isValidPrivateKey(fixed)) {
-      throw new Error(ERROR_BAD_EPHEM_PRIVATE_KEY);
+      fail(ERROR_BAD_EPHEM_PRIVATE_KEY);
     }
     return {
       ephemPrivateKey: fixed,

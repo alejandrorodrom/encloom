@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`encloom/scrypt`:** scrypt (RFC 7914) `scrypt` / `scryptSync`. Defaults: 16-byte salt, OWASP `N=2^17`, `r=8`, `p=1`, 32-octet key. Other OWASP rows that trade memory for parallelism are accepted. Same `allowLegacy` policy. Re-exported from the package root.
 - **`encloom/ml-dsa`:** ML-DSA-44 / 65 / 87 (FIPS 204). `generateKeyPair`, `getPublic`, `sign`, `verify`. Optional 32-byte seed; optional `context` (≤ 255 bytes). `secretKey` is sealed. Subpath only.
 - **`encloom/hpke` `serializeV2` / `deserializeV2`:** optional storage wire `0x02 ‖ kem ‖ kdf ‖ aead ‖ enc ‖ ciphertext`. `serialize` / `deserialize` stay on Go `enc ‖ ciphertext`.
+- **`encloom/ecies-p384` and `encloom/hybrid-kem` `serializeV2` / `deserializeV2`:** storage wires with a distinct version and suite id (`0x03` / `0x0001` and `0x04` / `0x0002`). Default `serialize` stays on the 2.5 `0x01` layout.
+- **`EncloomError`:** library errors carry a stable `code` (`ERR_AES_GCM_DECRYPT`, `ERR_HPKE_DECRYPT`, …). Messages are unchanged. Decrypt / open failures keep one generic code.
+- **Branded key types:** `Secp256k1PrivateKey`, `MlKemPublicKey`, `HpkeSecretKey`, and the other key brands. Parameters still accept `Uint8Array`.
+- **`encloom/testing`:** test-only deterministic `encrypt` / `encapsulate` overrides and the ECDSA DER codec. Not a production API.
 
 ### Breaking
 
@@ -40,6 +44,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Code that copies a whole ECDSA key pair with `JSON.stringify`, `Object.keys`, spread, `structuredClone`, `postMessage` or IndexedDB now gets only `publicKey`; read `privateKey` by name. Assigning to `pair.privateKey` or `pair.publicKey` throws `TypeError`.
 - ECDSA `verify` rejects BER / non-canonical DER signatures that 2.5 accepted.
 - HPKE `serialize` stays on `enc ‖ ciphertext` compatible with Go. Persist `alg` next to that layout, or use `serializeV2` for a versioned storage envelope.
+- `ecies-p384` and `hybrid-kem` default `serialize` stay on version `0x01` so 2.5 wires still open. Use `serializeV2` when the first bytes must identify the suite.
+- Key derivation for ECIES, ECIES-P384, hybrid-kem and HPKE lives in one internal module; public decrypt and test encrypt share it.
+- CI runs the unit suite on Node.js 20, 22 and 24.
 - `compareBuffers` remains exported as lexicographic comparison; private-key range checks do not use it.
 - Scorecard is out of scope for 3.0.
 - README migration notes cover stored AES JSON envelopes, AES-GCM nonces other than 12 bytes, and strict DER.

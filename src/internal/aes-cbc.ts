@@ -7,15 +7,16 @@ import {
   KEY_LENGTH,
 } from "../constants";
 import { wipe } from "./bytes";
+import { fail } from "./errors";
 
 const NOBLE_CBC_OPTS = { disablePadding: true } as const;
 
 function assertAesLengths(iv: Uint8Array, key: Uint8Array): void {
   if (iv.length !== IV_LENGTH) {
-    throw new Error(ERROR_AES_IV_LENGTH);
+    fail(ERROR_AES_IV_LENGTH);
   }
   if (key.length !== KEY_LENGTH) {
-    throw new Error(ERROR_AES_KEY_LENGTH);
+    fail(ERROR_AES_KEY_LENGTH);
   }
 }
 
@@ -89,7 +90,7 @@ export function aesCbcDecryptSync(
   // Reject non-block lengths with the same public error as bad PKCS#7
   // (avoids leaking @noble/ciphers' "multiple of 16" message).
   if (data.length === 0 || data.length % IV_LENGTH !== 0) {
-    throw new Error(ERROR_AES_PKCS7_PADDING);
+    fail(ERROR_AES_PKCS7_PADDING);
   }
   const decrypted = cbc(key, iv, NOBLE_CBC_OPTS).decrypt(data);
   try {
@@ -122,7 +123,7 @@ function pkcs7Pad(data: Uint8Array, blockSize: number): Uint8Array {
 function pkcs7Unpad(data: Uint8Array, blockSize: number): Uint8Array {
   const pad = data.at(-1);
   if (pad === undefined) {
-    throw new Error(ERROR_AES_PKCS7_PADDING);
+    fail(ERROR_AES_PKCS7_PADDING);
   }
   let bad = 0;
   bad |= pad < 1 ? 1 : 0;
@@ -136,7 +137,7 @@ function pkcs7Unpad(data: Uint8Array, blockSize: number): Uint8Array {
     bad |= inPad & mismatch;
   }
   if (bad !== 0) {
-    throw new Error(ERROR_AES_PKCS7_PADDING);
+    fail(ERROR_AES_PKCS7_PADDING);
   }
   return data.slice(0, data.length - pad);
 }

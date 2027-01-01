@@ -1,4 +1,5 @@
 export * from "./constants";
+export { EncloomError } from "./internal/errors";
 export * from "./helpers";
 export * from "./aes-gcm";
 export * from "./ecdh";

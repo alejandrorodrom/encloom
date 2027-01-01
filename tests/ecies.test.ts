@@ -9,9 +9,9 @@ import {
   serialize,
 } from "../src/ecies.js";
 import {
-  encrypt as encryptInternal,
-  encryptSync as encryptSyncInternal,
-} from "../src/internal/ecies.js";
+  eciesEncrypt as encryptInternal,
+  eciesEncryptSync as encryptSyncInternal,
+} from "../src/testing.js";
 import { compress, generateKeyPair, getPublic } from "../src/ecdsa.js";
 import { utf8ToBuffer } from "../src/helpers/encoding.js";
 import * as randomMod from "../src/random.js";

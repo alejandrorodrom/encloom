@@ -1,6 +1,4 @@
 import { gcm } from "@noble/ciphers/aes.js";
-import { hkdf } from "@noble/hashes/hkdf.js";
-import { sha384 } from "@noble/hashes/sha2.js";
 import { ml_kem1024 } from "@noble/post-quantum/ml-kem.js";
 import {
   AES_GCM_TAG_LENGTH,
@@ -10,22 +8,24 @@ import {
   ERROR_HYBRID_KEM_SECRET_KEY,
   ERROR_ML_KEM_SEED_LENGTH,
   HYBRID_KEM_IV_LENGTH,
-  HYBRID_KEM_KEY_LENGTH,
   HYBRID_KEM_SERIALIZED_MIN_LENGTH,
-  HYBRID_KEM_SUITE,
+  HYBRID_KEM_V2_SERIALIZED_MIN_LENGTH,
+  HYBRID_KEM_WIRE_SUITE_ID,
   HYBRID_KEM_WIRE_VERSION,
+  HYBRID_KEM_WIRE_VERSION_V2,
   ML_KEM_1024_CIPHERTEXT_LENGTH,
   ML_KEM_1024_SECRET_KEY_LENGTH,
   ML_KEM_SEED_LENGTH,
   P384_PUBLIC_KEY_UNCOMPRESSED_LENGTH,
 } from "./constants";
-import { concatBuffers, utf8ToBuffer } from "./helpers/encoding";
+import { concatBuffers } from "./helpers/encoding";
 import type {
   HybridEncrypted,
   HybridKeyPair,
   HybridPublicKey,
   HybridSecretKey,
   MlKemGenerateKeyPairOpts,
+  MlKemSeed,
 } from "./helpers/types";
 import { assert } from "./internal/assert";
 import { isBytesOfLength, wipe } from "./internal/bytes";
@@ -33,6 +33,7 @@ import {
   encrypt as encryptInternal,
   encryptSync as encryptSyncInternal,
 } from "./internal/hybrid-kem";
+import { deriveHybridKemKey } from "./internal/kdf";
 import {
   ecdhX,
   isP384SecretKey,
@@ -42,6 +43,8 @@ import {
 } from "./internal/p384";
 import { attachSecrets } from "./internal/secrets";
 import { randomBytes } from "./random";
+import { EncloomError, fail } from "./internal/errors";
+import { i2osp2, readU16 } from "./internal/wire";
 
 export type {
   HybridEncrypted,
@@ -50,9 +53,6 @@ export type {
   HybridSecretKey,
   MlKemGenerateKeyPairOpts,
 } from "./helpers/types";
-
-/** HKDF salt: domain-separates this suite's KDF from any other use of the same IKM/info. */
-const HKDF_SALT = /* @__PURE__ */ utf8ToBuffer(HYBRID_KEM_SUITE);
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object";
@@ -83,28 +83,6 @@ function isWellFormed(encrypted: HybridEncrypted): boolean {
     encrypted.ciphertext instanceof Uint8Array &&
     encrypted.ciphertext.length >= AES_GCM_TAG_LENGTH
   );
-}
-
-function deriveKey(
-  ssKem: Uint8Array,
-  ssEcdh: Uint8Array,
-  mlKemCiphertext: Uint8Array,
-  ephemeralPublicKey: Uint8Array,
-  recipientEcdhPublicKey: Uint8Array,
-  context: Uint8Array,
-): Uint8Array {
-  const ikm = concatBuffers(
-    ssKem,
-    ssEcdh,
-    mlKemCiphertext,
-    ephemeralPublicKey,
-    recipientEcdhPublicKey,
-  );
-  try {
-    return hkdf(sha384, ikm, HKDF_SALT, context, HYBRID_KEM_KEY_LENGTH);
-  } finally {
-    wipe(ikm);
-  }
 }
 
 /**
@@ -138,7 +116,7 @@ export function generateKeyPair(
     const ecdhSecretKey = randomP384SecretKey();
     const secrets: {
       secretKey: HybridSecretKey;
-      mlKemSeed?: Uint8Array;
+      mlKemSeed?: MlKemSeed;
     } = {
       secretKey: {
         mlKemSecretKey: mlKem.secretKey,
@@ -146,7 +124,7 @@ export function generateKeyPair(
       },
     };
     if (includeSeed) {
-      secrets.mlKemSeed = seed;
+      secrets.mlKemSeed = seed as MlKemSeed;
     }
     return attachSecrets(
       {
@@ -231,10 +209,14 @@ export function decryptSync(
     } catch (cause) {
       // Ciphertext length is already validated, so a throw here means the local
       // decapsulation key is corrupt (FIPS 203 H(ek) check), not a bad payload.
-      corruptKeyError = new Error(ERROR_HYBRID_KEM_SECRET_KEY, { cause });
+      corruptKeyError = new EncloomError(
+        ERROR_HYBRID_KEM_SECRET_KEY,
+        "ERR_HYBRID_KEM_SECRET_KEY",
+        { cause },
+      );
       throw corruptKeyError;
     }
-    key = deriveKey(
+    key = deriveHybridKemKey(
       ssKem,
       ssEcdh,
       encrypted.mlKemCiphertext,
@@ -245,7 +227,7 @@ export function decryptSync(
     return gcm(key, encrypted.iv, context).decrypt(encrypted.ciphertext);
   } catch {
     if (corruptKeyError !== undefined) throw corruptKeyError;
-    throw new Error(ERROR_HYBRID_KEM_DECRYPT);
+    fail(ERROR_HYBRID_KEM_DECRYPT);
   } finally {
     wipe(ssEcdh, ssKem, key);
   }
@@ -306,5 +288,64 @@ export function deserialize(bytes: Uint8Array): HybridEncrypted {
     ephemeralPublicKey: bytes.slice(ephemeralStart, ivStart),
     iv: bytes.slice(ivStart, ciphertextStart),
     ciphertext: bytes.slice(ciphertextStart),
+  };
+}
+
+const HYBRID_KEM_V2_HEADER_LENGTH = 3;
+const HYBRID_KEM_V2_EPHEMERAL_START =
+  HYBRID_KEM_V2_HEADER_LENGTH + ML_KEM_1024_CIPHERTEXT_LENGTH;
+const HYBRID_KEM_V2_IV_START =
+  HYBRID_KEM_V2_EPHEMERAL_START + P384_PUBLIC_KEY_UNCOMPRESSED_LENGTH;
+const HYBRID_KEM_V2_CIPHERTEXT_START = HYBRID_KEM_V2_IV_START + HYBRID_KEM_IV_LENGTH;
+
+/**
+ * Encodes a payload for storage as
+ * `version (0x04) ‖ suite (0x0002) ‖ mlKemCiphertext (1568) ‖ ephemeralPublicKey (97)
+ * ‖ iv (12) ‖ ciphertext`.
+ * Use {@link serialize} when you need the 2.5-compatible `0x01` layout.
+ *
+ * @param encrypted Payload from {@link encryptSync} / {@link encrypt}.
+ * @returns Serialized bytes (at least 1696).
+ * @throws {Error} `ERROR_HYBRID_KEM_ENCRYPTED` when `encrypted` is malformed.
+ */
+export function serializeV2(encrypted: HybridEncrypted): Uint8Array {
+  assert(isWellFormed(encrypted), ERROR_HYBRID_KEM_ENCRYPTED);
+  return concatBuffers(
+    new Uint8Array([HYBRID_KEM_WIRE_VERSION_V2]),
+    i2osp2(HYBRID_KEM_WIRE_SUITE_ID),
+    encrypted.mlKemCiphertext,
+    encrypted.ephemeralPublicKey,
+    encrypted.iv,
+    encrypted.ciphertext,
+  );
+}
+
+/**
+ * Decodes bytes produced by {@link serializeV2}. Rejects an unknown version or suite.
+ *
+ * @param bytes Serialized payload.
+ * @returns Payload with copied fields.
+ * @throws {Error} `ERROR_HYBRID_KEM_DECRYPT` for a non-byte input, a short buffer,
+ *   an unknown version or a mismatched suite.
+ */
+export function deserializeV2(bytes: Uint8Array): HybridEncrypted {
+  assert(
+    bytes instanceof Uint8Array &&
+      bytes.length >= HYBRID_KEM_V2_SERIALIZED_MIN_LENGTH &&
+      bytes[0] === HYBRID_KEM_WIRE_VERSION_V2 &&
+      readU16(bytes, 1) === HYBRID_KEM_WIRE_SUITE_ID,
+    ERROR_HYBRID_KEM_DECRYPT,
+  );
+  return {
+    mlKemCiphertext: bytes.slice(
+      HYBRID_KEM_V2_HEADER_LENGTH,
+      HYBRID_KEM_V2_EPHEMERAL_START,
+    ),
+    ephemeralPublicKey: bytes.slice(
+      HYBRID_KEM_V2_EPHEMERAL_START,
+      HYBRID_KEM_V2_IV_START,
+    ),
+    iv: bytes.slice(HYBRID_KEM_V2_IV_START, HYBRID_KEM_V2_CIPHERTEXT_START),
+    ciphertext: bytes.slice(HYBRID_KEM_V2_CIPHERTEXT_START),
   };
 }

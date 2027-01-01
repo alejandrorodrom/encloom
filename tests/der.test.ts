@@ -6,7 +6,7 @@ import {
   derEncodeEcdsaSignature,
   encodeDerDefiniteLength,
   encodeInteger,
-} from "../src/internal/der.js";
+} from "../src/testing.js";
 import { sha256Sync } from "../src/sha2.js";
 
 function u8(hex: string): Uint8Array {

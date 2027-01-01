@@ -45,6 +45,7 @@ const ENTRIES = {
   "helpers/validators": "src/helpers/validators.ts",
   "helpers/util": "src/helpers/util.ts",
   "helpers/types": "src/helpers/types.ts",
+  testing: "src/testing.ts",
 };
 
 const EXTERNAL = [

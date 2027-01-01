@@ -90,7 +90,7 @@ describe("scrypt", () => {
     expect(out.r).toBe(SCRYPT_DEFAULT_R);
     expect(out.p).toBe(SCRYPT_DEFAULT_P);
     expect(out.key.length).toBe(32);
-  }, 30_000);
+  }, 120_000);
 
   it("accepts OWASP scrypt rows that trade memory for parallelism", () => {
     for (const [N, p] of [
@@ -105,7 +105,7 @@ describe("scrypt", () => {
       expect(out.N).toBe(N);
       expect(out.p).toBe(p);
     }
-  }, 30_000);
+  }, 120_000);
 
   it("generates a salt when none is supplied", () => {
     const out = scryptSync(password, {

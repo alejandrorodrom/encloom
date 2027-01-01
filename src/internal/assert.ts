@@ -1,3 +1,5 @@
+import { fail } from "./errors";
+
 /**
  * Asserts a condition and throws when it fails.
  * Kept free of secp256k1 so PQ / P-384 bundles can use it.
@@ -6,6 +8,6 @@
  */
 export function assert(condition: boolean, message: string): void {
   if (!condition) {
-    throw new Error(message || "Assertion failed");
+    fail(message || "Assertion failed");
   }
 }

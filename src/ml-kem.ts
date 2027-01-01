@@ -12,6 +12,10 @@ import type {
   MlKemEncapsulation,
   MlKemGenerateKeyPairOpts,
   MlKemKeyPair,
+  MlKemPublicKey,
+  MlKemSecretKey,
+  MlKemSeed,
+  SharedSecret,
 } from "./helpers/types";
 import { isBytesOfLength as hasLength } from "./internal/bytes";
 import { encapsulate as encapsulateInternal } from "./internal/ml-kem";
@@ -23,6 +27,7 @@ export type {
   MlKemGenerateKeyPairOpts,
   MlKemKeyPair,
 } from "./helpers/types";
+import { fail } from "./internal/errors";
 
 /**
  * Generates an ML-KEM-1024 key pair (NIST FIPS 203).
@@ -48,10 +53,18 @@ export function generateKeyPair(
   const includeSeed = opts?.includeSeed === true;
   try {
     const { publicKey, secretKey } = ml_kem1024.keygen(usedSeed);
+    const brandedPublic = publicKey as MlKemPublicKey;
+    const brandedSecret = secretKey as MlKemSecretKey;
     if (includeSeed) {
-      return attachSecrets({ publicKey }, { secretKey, seed: usedSeed });
+      return attachSecrets(
+        { publicKey: brandedPublic },
+        { secretKey: brandedSecret, seed: usedSeed as MlKemSeed },
+      );
     }
-    return attachSecrets({ publicKey }, { secretKey });
+    return attachSecrets(
+      { publicKey: brandedPublic },
+      { secretKey: brandedSecret },
+    );
   } finally {
     if (!includeSeed) {
       usedSeed.fill(0);
@@ -91,7 +104,7 @@ export function encapsulate(publicKey: Uint8Array): MlKemEncapsulation {
 export function decapsulate(
   ciphertext: Uint8Array,
   secretKey: Uint8Array,
-): Uint8Array {
+): SharedSecret {
   assert(
     hasLength(ciphertext, ML_KEM_1024_CIPHERTEXT_LENGTH),
     ERROR_ML_KEM_CIPHERTEXT_LENGTH,
@@ -101,8 +114,8 @@ export function decapsulate(
     ERROR_ML_KEM_SECRET_KEY,
   );
   try {
-    return ml_kem1024.decapsulate(ciphertext, secretKey);
+    return ml_kem1024.decapsulate(ciphertext, secretKey) as SharedSecret;
   } catch (cause) {
-    throw new Error(ERROR_ML_KEM_SECRET_KEY, { cause });
+    fail(ERROR_ML_KEM_SECRET_KEY, { cause });
   }
 }

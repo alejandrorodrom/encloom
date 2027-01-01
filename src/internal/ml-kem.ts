@@ -5,9 +5,10 @@ import {
   ML_KEM_1024_PUBLIC_KEY_LENGTH,
   ML_KEM_ENCAPS_MSG_LENGTH,
 } from "../constants";
-import type { MlKemEncapsulation } from "../helpers/types";
+import type { MlKemEncapsulation, SharedSecret } from "../helpers/types";
 import { assert } from "./assert";
 import { isBytesOfLength as hasLength } from "./bytes";
+import { fail } from "./errors";
 
 /** Test-only encapsulation. Not part of the public `encloom/ml-kem` API. */
 export function encapsulate(
@@ -23,8 +24,8 @@ export function encapsulate(
   }
   try {
     const { cipherText, sharedSecret } = ml_kem1024.encapsulate(publicKey, msg);
-    return { ciphertext: cipherText, sharedSecret };
+    return { ciphertext: cipherText, sharedSecret: sharedSecret as SharedSecret };
   } catch (cause) {
-    throw new Error(ERROR_ML_KEM_PUBLIC_KEY, { cause });
+    fail(ERROR_ML_KEM_PUBLIC_KEY, { cause });
   }
 }

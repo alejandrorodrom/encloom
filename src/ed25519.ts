@@ -9,33 +9,38 @@ import {
   ERROR_ED25519_PUBLIC_KEY,
   ERROR_ED25519_SIGNATURE,
 } from "./constants";
-import type { KeyPair } from "./helpers/types";
+import type {
+  Ed25519KeyPair,
+  Ed25519PrivateKey,
+  Ed25519PublicKey,
+} from "./helpers/types";
 import { isBytesOfLength } from "./internal/bytes";
 import { attachSecrets } from "./internal/secrets";
+import { fail } from "./internal/errors";
 
-export type { KeyPair } from "./helpers/types";
+export type { Ed25519KeyPair, KeyPair } from "./helpers/types";
 
 function assertPrivateKey(privateKey: Uint8Array): void {
   if (!isBytesOfLength(privateKey, ED25519_PRIVATE_KEY_LENGTH)) {
-    throw new Error(ERROR_ED25519_PRIVATE_KEY);
+    fail(ERROR_ED25519_PRIVATE_KEY);
   }
 }
 
 function assertPublicKey(publicKey: Uint8Array): void {
   if (!isBytesOfLength(publicKey, ED25519_PUBLIC_KEY_LENGTH)) {
-    throw new Error(ERROR_ED25519_PUBLIC_KEY);
+    fail(ERROR_ED25519_PUBLIC_KEY);
   }
 }
 
 function assertMessage(msg: Uint8Array): void {
   if (!(msg instanceof Uint8Array)) {
-    throw new Error(ERROR_ED25519_MESSAGE);
+    fail(ERROR_ED25519_MESSAGE);
   }
 }
 
 function assertSignature(sig: Uint8Array): void {
   if (!isBytesOfLength(sig, ED25519_SIGNATURE_LENGTH)) {
-    throw new Error(ERROR_ED25519_SIGNATURE);
+    fail(ERROR_ED25519_SIGNATURE);
   }
 }
 
@@ -43,8 +48,8 @@ function assertSignature(sig: Uint8Array): void {
  * Generates a random Ed25519 private key (32-byte seed, RFC 8032).
  * @returns Private key bytes.
  */
-export function generatePrivate(): Uint8Array {
-  return ed25519.utils.randomSecretKey();
+export function generatePrivate(): Ed25519PrivateKey {
+  return ed25519.utils.randomSecretKey() as Ed25519PrivateKey;
 }
 
 /**
@@ -52,9 +57,9 @@ export function generatePrivate(): Uint8Array {
  * @param privateKey Private key bytes (32-byte seed).
  * @returns Public key bytes.
  */
-export function getPublic(privateKey: Uint8Array): Uint8Array {
+export function getPublic(privateKey: Uint8Array): Ed25519PublicKey {
   assertPrivateKey(privateKey);
-  return ed25519.getPublicKey(privateKey);
+  return ed25519.getPublicKey(privateKey) as Ed25519PublicKey;
 }
 
 /**
@@ -63,7 +68,7 @@ export function getPublic(privateKey: Uint8Array): Uint8Array {
  * `Object.keys`, spread and `structuredClone` only see `publicKey`.
  * @returns Object with private and public key bytes.
  */
-export function generateKeyPair(): KeyPair {
+export function generateKeyPair(): Ed25519KeyPair {
   const privateKey = generatePrivate();
   return attachSecrets({ publicKey: getPublic(privateKey) }, { privateKey });
 }
@@ -101,7 +106,7 @@ export function verify(
       return;
     }
   } catch {
-    throw new Error(ERROR_BAD_SIGNATURE);
+    fail(ERROR_BAD_SIGNATURE);
   }
-  throw new Error(ERROR_BAD_SIGNATURE);
+  fail(ERROR_BAD_SIGNATURE);
 }

@@ -6,21 +6,26 @@ import {
   X25519_PRIVATE_KEY_LENGTH,
   X25519_PUBLIC_KEY_LENGTH,
 } from "./constants";
-import type { KeyPair } from "./helpers/types";
+import type {
+  X25519KeyPair,
+  X25519PrivateKey,
+  X25519PublicKey,
+} from "./helpers/types";
 import { isBytesOfLength } from "./internal/bytes";
 import { attachSecrets } from "./internal/secrets";
+import { fail } from "./internal/errors";
 
-export type { KeyPair } from "./helpers/types";
+export type { KeyPair, X25519KeyPair } from "./helpers/types";
 
 function assertPrivateKey(privateKey: Uint8Array): void {
   if (!isBytesOfLength(privateKey, X25519_PRIVATE_KEY_LENGTH)) {
-    throw new Error(ERROR_X25519_PRIVATE_KEY);
+    fail(ERROR_X25519_PRIVATE_KEY);
   }
 }
 
 function assertPublicKey(publicKey: Uint8Array): void {
   if (!isBytesOfLength(publicKey, X25519_PUBLIC_KEY_LENGTH)) {
-    throw new Error(ERROR_X25519_PUBLIC_KEY);
+    fail(ERROR_X25519_PUBLIC_KEY);
   }
 }
 
@@ -28,8 +33,8 @@ function assertPublicKey(publicKey: Uint8Array): void {
  * Generates a random X25519 private key (32 bytes, RFC 7748).
  * @returns Private key bytes.
  */
-export function generatePrivate(): Uint8Array {
-  return x25519.utils.randomSecretKey();
+export function generatePrivate(): X25519PrivateKey {
+  return x25519.utils.randomSecretKey() as X25519PrivateKey;
 }
 
 /**
@@ -37,9 +42,9 @@ export function generatePrivate(): Uint8Array {
  * @param privateKey Private key bytes (32).
  * @returns Public key bytes.
  */
-export function getPublic(privateKey: Uint8Array): Uint8Array {
+export function getPublic(privateKey: Uint8Array): X25519PublicKey {
   assertPrivateKey(privateKey);
-  return x25519.getPublicKey(privateKey);
+  return x25519.getPublicKey(privateKey) as X25519PublicKey;
 }
 
 /**
@@ -48,7 +53,7 @@ export function getPublic(privateKey: Uint8Array): Uint8Array {
  * `Object.keys`, spread and `structuredClone` only see `publicKey`.
  * @returns Object with private and public key bytes.
  */
-export function generateKeyPair(): KeyPair {
+export function generateKeyPair(): X25519KeyPair {
   const privateKey = generatePrivate();
   return attachSecrets({ publicKey: getPublic(privateKey) }, { privateKey });
 }
@@ -70,6 +75,6 @@ export function derive(
   try {
     return x25519.getSharedSecret(privateKeyA, publicKeyB);
   } catch {
-    throw new Error(ERROR_X25519_DERIVE);
+    fail(ERROR_X25519_DERIVE);
   }
 }

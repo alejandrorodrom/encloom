@@ -3,6 +3,7 @@ import {
   LENGTH_0,
   type UTF8_ENC,
 } from "../constants";
+import { fail } from "../internal/errors";
 
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
@@ -52,7 +53,7 @@ export function bufferToHex(
   enc: typeof HEX_ENC | typeof UTF8_ENC = HEX_ENC
 ): string {
   if (enc !== HEX_ENC) {
-    throw new Error("bufferToHex: only hex encoding is supported");
+    fail("bufferToHex: only hex encoding is supported");
   }
   let hex = "";
   for (const byte of buf) {
@@ -69,13 +70,13 @@ export function bufferToHex(
 export function hexToBuffer(hex: string): Uint8Array {
   const clean = hex.startsWith("0x") ? hex.slice(2) : hex;
   if (clean.length % 2 !== 0) {
-    throw new Error("hexToBuffer: invalid length");
+    fail("hexToBuffer: invalid length");
   }
   const out = new Uint8Array(clean.length / 2);
   for (let i = 0; i < out.length; i++) {
     const pair = clean.slice(i * 2, i * 2 + 2);
     if (!/^[0-9A-Fa-f]{2}$/.test(pair)) {
-      throw new Error("hexToBuffer: invalid hex character");
+      fail("hexToBuffer: invalid hex character");
     }
     out[i] = Number.parseInt(pair, 16);
   }
@@ -169,7 +170,7 @@ export function base64UrlToBuffer(str: string): Uint8Array {
   if (pad === 2) s += "==";
   else if (pad === 3) s += "=";
   else if (pad === 1) {
-    throw new Error("base64UrlToBuffer: invalid length");
+    fail("base64UrlToBuffer: invalid length");
   }
   return base64ToBuffer(s);
 }

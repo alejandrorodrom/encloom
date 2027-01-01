@@ -76,7 +76,7 @@ describe("post-quantum bundles stay isolated (dist/)", () => {
       }
       expect(code).not.toContain("@noble/secp256k1");
       expect(code).not.toContain("secp256k1.js");
-      expect(code).not.toContain("Bad MAC");
+      expect(code).not.toContain("getEciesKeys");
     });
   }
 

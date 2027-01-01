@@ -1,27 +1,32 @@
 import { gcm } from "@noble/ciphers/aes.js";
-import { hkdf } from "@noble/hashes/hkdf.js";
-import { sha384 } from "@noble/hashes/sha2.js";
 import {
   AES_GCM_TAG_LENGTH,
   ECIES_P384_IV_LENGTH,
-  ECIES_P384_KEY_LENGTH,
   ECIES_P384_SERIALIZED_MIN_LENGTH,
-  ECIES_P384_SUITE,
+  ECIES_P384_V2_SERIALIZED_MIN_LENGTH,
+  ECIES_P384_WIRE_SUITE_ID,
   ECIES_P384_WIRE_VERSION,
+  ECIES_P384_WIRE_VERSION_V2,
   ERROR_ECIES_P384_CONTEXT,
   ERROR_ECIES_P384_DECRYPT,
   ERROR_ECIES_P384_ENCRYPTED,
   ERROR_ECIES_P384_SECRET_KEY,
   P384_PUBLIC_KEY_UNCOMPRESSED_LENGTH,
 } from "./constants";
-import { concatBuffers, utf8ToBuffer } from "./helpers/encoding";
-import type { EciesP384Encrypted, EciesP384KeyPair } from "./helpers/types";
+import { concatBuffers } from "./helpers/encoding";
+import type {
+  EciesP384Encrypted,
+  EciesP384KeyPair,
+  P384PublicKey,
+  P384SecretKey,
+} from "./helpers/types";
 import { assert } from "./internal/assert";
 import { isBytesOfLength, wipe } from "./internal/bytes";
 import {
   encrypt as encryptInternal,
   encryptSync as encryptSyncInternal,
 } from "./internal/ecies-p384";
+import { deriveEciesP384Key } from "./internal/kdf";
 import {
   ecdhX,
   isP384SecretKey,
@@ -30,11 +35,10 @@ import {
   randomP384SecretKey,
 } from "./internal/p384";
 import { attachSecrets } from "./internal/secrets";
+import { fail } from "./internal/errors";
+import { i2osp2, readU16 } from "./internal/wire";
 
 export type { EciesP384Encrypted, EciesP384KeyPair } from "./helpers/types";
-
-/** HKDF salt: domain-separates this suite's KDF from any other use of the same IKM/info. */
-const HKDF_SALT = /* @__PURE__ */ utf8ToBuffer(ECIES_P384_SUITE);
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object";
@@ -61,20 +65,6 @@ function isWellFormed(encrypted: EciesP384Encrypted): boolean {
   );
 }
 
-function deriveKey(
-  ssEcdh: Uint8Array,
-  ephemeralPublicKey: Uint8Array,
-  recipientPublicKey: Uint8Array,
-  context: Uint8Array,
-): Uint8Array {
-  const ikm = concatBuffers(ssEcdh, ephemeralPublicKey, recipientPublicKey);
-  try {
-    return hkdf(sha384, ikm, HKDF_SALT, context, ECIES_P384_KEY_LENGTH);
-  } finally {
-    wipe(ikm);
-  }
-}
-
 /**
  * Generates a recipient key pair for suite `P384-HKDFSHA384-A256GCM`.
  *
@@ -83,9 +73,9 @@ function deriveKey(
  *   `Object.keys`, spread and `structuredClone` only see `publicKey`.
  */
 export function generateKeyPair(): EciesP384KeyPair {
-  const secretKey = randomP384SecretKey();
+  const secretKey = randomP384SecretKey() as P384SecretKey;
   return attachSecrets(
-    { publicKey: p384PublicKey(secretKey) },
+    { publicKey: p384PublicKey(secretKey) as P384PublicKey },
     { secretKey },
   );
 }
@@ -151,7 +141,7 @@ export function decryptSync(
   try {
     const recipientPublicKey = p384PublicKey(secret);
     ssEcdh = ecdhX(secret, encrypted.ephemeralPublicKey);
-    key = deriveKey(
+    key = deriveEciesP384Key(
       ssEcdh,
       encrypted.ephemeralPublicKey,
       recipientPublicKey,
@@ -159,7 +149,7 @@ export function decryptSync(
     );
     return gcm(key, encrypted.iv, context).decrypt(encrypted.ciphertext);
   } catch {
-    throw new Error(ERROR_ECIES_P384_DECRYPT);
+    fail(ERROR_ECIES_P384_DECRYPT);
   } finally {
     wipe(ssEcdh, key);
   }
@@ -217,5 +207,56 @@ export function deserialize(bytes: Uint8Array): EciesP384Encrypted {
     ephemeralPublicKey: bytes.slice(1, ivStart),
     iv: bytes.slice(ivStart, ciphertextStart),
     ciphertext: bytes.slice(ciphertextStart),
+  };
+}
+
+const ECIES_P384_V2_HEADER_LENGTH = 3;
+const ECIES_P384_V2_IV_START =
+  ECIES_P384_V2_HEADER_LENGTH + P384_PUBLIC_KEY_UNCOMPRESSED_LENGTH;
+const ECIES_P384_V2_CIPHERTEXT_START = ECIES_P384_V2_IV_START + ECIES_P384_IV_LENGTH;
+
+/**
+ * Encodes a payload for storage as
+ * `version (0x03) ‖ suite (0x0001) ‖ ephemeralPublicKey (97) ‖ iv (12) ‖ ciphertext`.
+ * Use {@link serialize} when you need the 2.5-compatible `0x01` layout.
+ *
+ * @param encrypted Payload from {@link encryptSync} / {@link encrypt}.
+ * @returns Serialized bytes (at least 128).
+ * @throws {Error} `ERROR_ECIES_P384_ENCRYPTED` when `encrypted` is malformed.
+ */
+export function serializeV2(encrypted: EciesP384Encrypted): Uint8Array {
+  assert(isWellFormed(encrypted), ERROR_ECIES_P384_ENCRYPTED);
+  return concatBuffers(
+    new Uint8Array([ECIES_P384_WIRE_VERSION_V2]),
+    i2osp2(ECIES_P384_WIRE_SUITE_ID),
+    encrypted.ephemeralPublicKey,
+    encrypted.iv,
+    encrypted.ciphertext,
+  );
+}
+
+/**
+ * Decodes bytes produced by {@link serializeV2}. Rejects an unknown version or suite.
+ *
+ * @param bytes Serialized payload.
+ * @returns Payload with copied fields.
+ * @throws {Error} `ERROR_ECIES_P384_DECRYPT` for a non-byte input, a short buffer,
+ *   an unknown version or a mismatched suite.
+ */
+export function deserializeV2(bytes: Uint8Array): EciesP384Encrypted {
+  assert(
+    bytes instanceof Uint8Array &&
+      bytes.length >= ECIES_P384_V2_SERIALIZED_MIN_LENGTH &&
+      bytes[0] === ECIES_P384_WIRE_VERSION_V2 &&
+      readU16(bytes, 1) === ECIES_P384_WIRE_SUITE_ID,
+    ERROR_ECIES_P384_DECRYPT,
+  );
+  return {
+    ephemeralPublicKey: bytes.slice(
+      ECIES_P384_V2_HEADER_LENGTH,
+      ECIES_P384_V2_IV_START,
+    ),
+    iv: bytes.slice(ECIES_P384_V2_IV_START, ECIES_P384_V2_CIPHERTEXT_START),
+    ciphertext: bytes.slice(ECIES_P384_V2_CIPHERTEXT_START),
   };
 }

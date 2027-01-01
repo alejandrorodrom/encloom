@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { inspect } from "node:util";
 import { describe, expect, it } from "vitest";
 import {
@@ -21,6 +22,18 @@ function u8(hex: string): Uint8Array {
 
 function hexOf(buf: Uint8Array): string {
   return Buffer.from(buf).toString("hex");
+}
+
+interface WycheproofEddsa {
+  testGroups: {
+    publicKey: { pk: string };
+    tests: {
+      tcId: number;
+      msg: string;
+      sig: string;
+      result: "valid" | "invalid" | "acceptable";
+    }[];
+  }[];
 }
 
 describe("ed25519", () => {
@@ -82,5 +95,36 @@ describe("ed25519", () => {
     expect(() => {
       verify(publicKey, msg, bad);
     }).toThrow(ERROR_BAD_SIGNATURE);
+  });
+
+  it("matches Wycheproof ed25519_test (C2SP cb2308f)", () => {
+    const vectors = JSON.parse(
+      readFileSync(new URL("./vectors/ed25519_test.json", import.meta.url), "utf8"),
+    ) as WycheproofEddsa;
+    let passed = 0;
+    let total = 0;
+    for (const group of vectors.testGroups) {
+      const publicKey = u8(group.publicKey.pk);
+      for (const test of group.tests) {
+        total += 1;
+        const msg = u8(test.msg);
+        const sig = u8(test.sig);
+        let accepted: boolean;
+        try {
+          verify(publicKey, msg, sig);
+          accepted = true;
+        } catch {
+          accepted = false;
+        }
+        if (test.result === "valid") {
+          expect(accepted, `tc ${String(test.tcId)} should verify`).toBe(true);
+        } else if (test.result === "invalid") {
+          expect(accepted, `tc ${String(test.tcId)} should reject`).toBe(false);
+        }
+        passed += 1;
+      }
+    }
+    expect(total).toBe(210);
+    expect(passed).toBe(210);
   });
 });

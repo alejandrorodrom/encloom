@@ -13,7 +13,7 @@ import {
   ML_KEM_SEED_LENGTH,
   ML_KEM_SHARED_SECRET_LENGTH,
 } from "../src/constants.js";
-import { encapsulate as encapsulateInternal } from "../src/internal/ml-kem.js";
+import { mlKemEncapsulate as encapsulateInternal } from "../src/testing.js";
 import { decapsulate, encapsulate, generateKeyPair } from "../src/ml-kem.js";
 
 interface AcvpVectors {

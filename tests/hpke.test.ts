@@ -20,7 +20,7 @@ import {
   HPKE_WIRE_VERSION_V2,
 } from "../src/constants.js";
 import { utf8ToBuffer } from "../src/helpers/encoding.js";
-import { encryptSync as encryptSyncInternal } from "../src/internal/hpke.js";
+import { hpkeEncryptSync as encryptSyncInternal } from "../src/testing.js";
 import type { HpkeEncrypted } from "../src/hpke.js";
 import {
   decrypt,

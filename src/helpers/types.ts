@@ -3,6 +3,35 @@ import type {
   PBKDF2_DIGEST_SHA512,
 } from "../constants";
 
+/**
+ * Nominal brand for key material. At runtime branded values are ordinary
+ * `Uint8Array`s; the brand only stops TypeScript from mixing a secret key, a
+ * public key and a digest of the same length. Parameters still accept
+ * `Uint8Array` so callers can pass bytes they loaded themselves.
+ */
+declare const encloomBrand: unique symbol;
+
+export type Brand<T, B extends string> = T & {
+  readonly [encloomBrand]: B;
+};
+
+export type Secp256k1PrivateKey = Brand<Uint8Array, "secp256k1.private">;
+export type Secp256k1PublicKey = Brand<Uint8Array, "secp256k1.public">;
+export type Ed25519PrivateKey = Brand<Uint8Array, "ed25519.private">;
+export type Ed25519PublicKey = Brand<Uint8Array, "ed25519.public">;
+export type X25519PrivateKey = Brand<Uint8Array, "x25519.private">;
+export type X25519PublicKey = Brand<Uint8Array, "x25519.public">;
+export type P384SecretKey = Brand<Uint8Array, "p384.secret">;
+export type P384PublicKey = Brand<Uint8Array, "p384.public">;
+export type MlKemPublicKey = Brand<Uint8Array, "mlkem.public">;
+export type MlKemSecretKey = Brand<Uint8Array, "mlkem.secret">;
+export type MlKemSeed = Brand<Uint8Array, "mlkem.seed">;
+export type HpkePublicKey = Brand<Uint8Array, "hpke.public">;
+export type HpkeSecretKey = Brand<Uint8Array, "hpke.secret">;
+export type MlDsaPublicKey = Brand<Uint8Array, "mldsa.public">;
+export type MlDsaSecretKey = Brand<Uint8Array, "mldsa.secret">;
+export type SharedSecret = Brand<Uint8Array, "shared-secret">;
+
 export interface Encrypted {
   ciphertext: Uint8Array;
   ephemPublicKey: Uint8Array;
@@ -20,6 +49,27 @@ export interface KeyPair {
   publicKey: Uint8Array;
   /** Present on pairs from `generateKeyPair`: returns only `{ publicKey }`. */
   toJSON(): { publicKey: Uint8Array };
+}
+
+/** secp256k1 pair from `ecdsa.generateKeyPair`. */
+export interface Secp256k1KeyPair extends KeyPair {
+  privateKey: Secp256k1PrivateKey;
+  publicKey: Secp256k1PublicKey;
+  toJSON(): { publicKey: Secp256k1PublicKey };
+}
+
+/** Ed25519 pair from `ed25519.generateKeyPair`. */
+export interface Ed25519KeyPair extends KeyPair {
+  privateKey: Ed25519PrivateKey;
+  publicKey: Ed25519PublicKey;
+  toJSON(): { publicKey: Ed25519PublicKey };
+}
+
+/** X25519 pair from `x25519.generateKeyPair`. */
+export interface X25519KeyPair extends KeyPair {
+  privateKey: X25519PrivateKey;
+  publicKey: X25519PublicKey;
+  toJSON(): { publicKey: X25519PublicKey };
 }
 
 /**
@@ -132,17 +182,17 @@ export interface ScryptResult {
  */
 export interface MlKemKeyPair {
   /** Encapsulation key, 1568 bytes. */
-  publicKey: Uint8Array;
+  publicKey: MlKemPublicKey;
   /** Expanded decapsulation key, 3168 bytes. */
-  secretKey: Uint8Array;
+  secretKey: MlKemSecretKey;
   /**
    * 64-byte seed (`d || z`) the pair was derived from. Present only when
    * `generateKeyPair` is called with `{ includeSeed: true }`. This is the only
    * format Go `crypto/mlkem` and Node `ml-kem-1024` import; treat it as secret material.
    */
-  seed?: Uint8Array;
+  seed?: MlKemSeed;
   /** Present on pairs from `generateKeyPair`: returns only `{ publicKey }`. */
-  toJSON(): { publicKey: Uint8Array };
+  toJSON(): { publicKey: MlKemPublicKey };
 }
 
 /** Options for ML-KEM-1024 / hybrid-kem `generateKeyPair`. */
@@ -159,7 +209,7 @@ export interface MlKemEncapsulation {
   /** Ciphertext to send to the key owner, 1568 bytes. */
   ciphertext: Uint8Array;
   /** Shared secret, 32 bytes. Keep it local. */
-  sharedSecret: Uint8Array;
+  sharedSecret: SharedSecret;
 }
 
 /** Recipient public key for `encloom/hybrid-kem`. */
@@ -190,7 +240,7 @@ export interface HybridKeyPair {
    * 64-byte ML-KEM-1024 seed (`d || z`). Present only when `generateKeyPair` is
    * called with `{ includeSeed: true }`.
    */
-  mlKemSeed?: Uint8Array;
+  mlKemSeed?: MlKemSeed;
   /** Present on pairs from `generateKeyPair`: returns only `{ publicKey }`. */
   toJSON(): { publicKey: HybridPublicKey };
 }
@@ -214,11 +264,11 @@ export interface HybridEncrypted {
  */
 export interface HpkeKeyPair {
   /** Hybrid encapsulation key, 1665 bytes. */
-  publicKey: Uint8Array;
+  publicKey: HpkePublicKey;
   /** Hybrid decapsulation key in 32-byte seed format. */
-  secretKey: Uint8Array;
+  secretKey: HpkeSecretKey;
   /** Present on pairs from `generateKeyPair`: returns only `{ publicKey }`. */
-  toJSON(): { publicKey: Uint8Array };
+  toJSON(): { publicKey: HpkePublicKey };
 }
 
 /** Output of `encloom/hpke` encryption. */
@@ -237,11 +287,11 @@ export interface HpkeEncrypted {
  */
 export interface EciesP384KeyPair {
   /** Uncompressed P-384 point (`0x04 || X || Y`), 97 bytes. */
-  publicKey: Uint8Array;
+  publicKey: P384PublicKey;
   /** P-384 private scalar, 48 bytes big-endian. */
-  secretKey: Uint8Array;
+  secretKey: P384SecretKey;
   /** Present on pairs from `generateKeyPair`: returns only `{ publicKey }`. */
-  toJSON(): { publicKey: Uint8Array };
+  toJSON(): { publicKey: P384PublicKey };
 }
 
 /** Output of `encloom/ecies-p384` encryption. */
@@ -259,10 +309,10 @@ export interface EciesP384Encrypted {
  * non-enumerable and read-only, and `toJSON` returns only `publicKey`.
  */
 export interface MlDsaKeyPair {
-  publicKey: Uint8Array;
-  secretKey: Uint8Array;
+  publicKey: MlDsaPublicKey;
+  secretKey: MlDsaSecretKey;
   /** Present on pairs from `generateKeyPair`: returns only `{ publicKey }`. */
-  toJSON(): { publicKey: Uint8Array };
+  toJSON(): { publicKey: MlDsaPublicKey };
 }
 
 /** Optional FIPS 204 context string (at most 255 bytes). */

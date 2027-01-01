@@ -8,22 +8,23 @@ import {
   XCHACHA_NONCE_LENGTH,
   XCHACHA_TAG_LENGTH,
 } from "./constants";
+import { fail } from "./internal/errors";
 
 function assertKey(key: Uint8Array): void {
   if (!(key instanceof Uint8Array) || key.length !== XCHACHA_KEY_LENGTH) {
-    throw new Error(ERROR_XCHACHA_KEY_LENGTH);
+    fail(ERROR_XCHACHA_KEY_LENGTH);
   }
 }
 
 function assertNonce(nonce: Uint8Array): void {
   if (!(nonce instanceof Uint8Array) || nonce.length !== XCHACHA_NONCE_LENGTH) {
-    throw new Error(ERROR_XCHACHA_NONCE_LENGTH);
+    fail(ERROR_XCHACHA_NONCE_LENGTH);
   }
 }
 
 function assertCiphertext(ct: Uint8Array): void {
   if (!(ct instanceof Uint8Array) || ct.length < XCHACHA_TAG_LENGTH) {
-    throw new Error(ERROR_XCHACHA_CIPHERTEXT_LENGTH);
+    fail(ERROR_XCHACHA_CIPHERTEXT_LENGTH);
   }
 }
 
@@ -94,6 +95,6 @@ export function xchachaDecryptSync(
   try {
     return xchacha20poly1305(key, nonce, aad).decrypt(ciphertext);
   } catch {
-    throw new Error(ERROR_XCHACHA_DECRYPT);
+    fail(ERROR_XCHACHA_DECRYPT);
   }
 }

@@ -9,7 +9,10 @@ import { describe, expect, it } from "vitest";
 import {
   ECIES_P384_SERIALIZED_MIN_LENGTH,
   ECIES_P384_SUITE,
+  ECIES_P384_V2_SERIALIZED_MIN_LENGTH,
+  ECIES_P384_WIRE_SUITE_ID,
   ECIES_P384_WIRE_VERSION,
+  ECIES_P384_WIRE_VERSION_V2,
   ERROR_BAD_EPHEM_PRIVATE_KEY,
   ERROR_ECIES_P384_CONTEXT,
   ERROR_ECIES_P384_DECRYPT,
@@ -21,16 +24,18 @@ import {
   ERROR_HYBRID_KEM_DECRYPT,
 } from "../src/constants.js";
 import { utf8ToBuffer } from "../src/helpers/encoding.js";
-import { encryptSync as encryptSyncInternal } from "../src/internal/ecies-p384.js";
+import { eciesP384EncryptSync as encryptSyncInternal } from "../src/testing.js";
 import type { EciesP384Encrypted } from "../src/ecies-p384.js";
 import {
   decrypt,
   decryptSync,
   encrypt,
   deserialize,
+  deserializeV2,
   encryptSync,
   generateKeyPair,
   serialize,
+  serializeV2,
 } from "../src/ecies-p384.js";
 import type { HybridEncrypted } from "../src/hybrid-kem.js";
 import {
@@ -196,6 +201,42 @@ describe("ecies-p384", () => {
         serialize({ ...enc, iv: new Uint8Array(16) }),
       ).toThrow(ERROR_ECIES_P384_ENCRYPTED);
       expect(() => serialize(null as unknown as EciesP384Encrypted)).toThrow(
+        ERROR_ECIES_P384_ENCRYPTED,
+      );
+    });
+  });
+
+  describe("serializeV2 / deserializeV2", () => {
+    const { publicKey, secretKey } = generateKeyPair();
+    const enc = encryptSync(publicKey, message, context);
+
+    it("round-trips with a distinct version and suite id", () => {
+      const wire = serializeV2(enc);
+      expect(wire.length).toBe(ECIES_P384_V2_SERIALIZED_MIN_LENGTH + message.length);
+      expect(wire[0]).toBe(ECIES_P384_WIRE_VERSION_V2);
+      expect((wire[1] << 8) | wire[2]).toBe(ECIES_P384_WIRE_SUITE_ID);
+      expect(decryptSync(secretKey, deserializeV2(wire), context)).toEqual(message);
+      expect(() => deserialize(wire)).toThrow(ERROR_ECIES_P384_DECRYPT);
+      expect(() => deserializeV2(serialize(enc))).toThrow(ERROR_ECIES_P384_DECRYPT);
+    });
+
+    it("rejects a short buffer, unknown version or mismatched suite", () => {
+      const wire = serializeV2(enc);
+      const badVersion = wire.slice();
+      badVersion[0] = 0x01;
+      const badSuite = wire.slice();
+      badSuite[2] = 0x02;
+      const cases = [
+        wire.subarray(0, ECIES_P384_V2_SERIALIZED_MIN_LENGTH - 1),
+        badVersion,
+        badSuite,
+        null,
+        "x",
+      ] as unknown as Uint8Array[];
+      for (const bad of cases) {
+        expect(() => deserializeV2(bad)).toThrow(ERROR_ECIES_P384_DECRYPT);
+      }
+      expect(() => serializeV2({ ...enc, iv: new Uint8Array(16) })).toThrow(
         ERROR_ECIES_P384_ENCRYPTED,
       );
     });

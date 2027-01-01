@@ -4,7 +4,12 @@ import {
   PREFIXED_DECOMPRESSED_LENGTH,
   PREFIXED_KEY_LENGTH,
 } from "./constants";
-import type { EcdsaSignOpts, KeyPair } from "./helpers/types";
+import type {
+  EcdsaSignOpts,
+  Secp256k1KeyPair,
+  Secp256k1PrivateKey,
+  Secp256k1PublicKey,
+} from "./helpers/types";
 import { derDecodeEcdsaSignature, derEncodeEcdsaSignature } from "./internal/der";
 import { attachSecrets } from "./internal/secrets";
 import {
@@ -17,6 +22,7 @@ import {
   checkPrivateKey,
   checkPublicKey,
 } from "./helpers/validators";
+import { fail } from "./internal/errors";
 
 function wantLowS(opts?: EcdsaSignOpts): boolean {
   return opts?.lowS !== false;
@@ -26,8 +32,8 @@ function wantLowS(opts?: EcdsaSignOpts): boolean {
  * Generates a random secp256k1 private key.
  * @returns Private key bytes (32 bytes).
  */
-export function generatePrivate(): Uint8Array {
-  return secp256k1.utils.randomSecretKey();
+export function generatePrivate(): Secp256k1PrivateKey {
+  return secp256k1.utils.randomSecretKey() as Secp256k1PrivateKey;
 }
 
 /**
@@ -69,9 +75,9 @@ export function decompress(publicKey: Uint8Array): Uint8Array {
  * @param privateKey Private key bytes (32 bytes).
  * @returns Uncompressed public key bytes.
  */
-export function getPublic(privateKey: Uint8Array): Uint8Array {
+export function getPublic(privateKey: Uint8Array): Secp256k1PublicKey {
   checkPrivateKey(privateKey);
-  return secp256k1.getPublicKey(privateKey, false);
+  return secp256k1.getPublicKey(privateKey, false) as Secp256k1PublicKey;
 }
 
 /**
@@ -79,9 +85,11 @@ export function getPublic(privateKey: Uint8Array): Uint8Array {
  * @param privateKey Private key bytes (32 bytes).
  * @returns Compressed public key bytes.
  */
-export function getPublicCompressed(privateKey: Uint8Array): Uint8Array {
+export function getPublicCompressed(
+  privateKey: Uint8Array,
+): Secp256k1PublicKey {
   checkPrivateKey(privateKey);
-  return secp256k1.getPublicKey(privateKey, true);
+  return secp256k1.getPublicKey(privateKey, true) as Secp256k1PublicKey;
 }
 
 /**
@@ -90,7 +98,7 @@ export function getPublicCompressed(privateKey: Uint8Array): Uint8Array {
  * `Object.keys`, spread and `structuredClone` only see `publicKey`.
  * @returns Object with private and public key bytes.
  */
-export function generateKeyPair(): KeyPair {
+export function generateKeyPair(): Secp256k1KeyPair {
   const privateKey = generatePrivate();
   const publicKey = getPublic(privateKey);
   return attachSecrets({ publicKey }, { privateKey });
@@ -109,7 +117,7 @@ export function signatureExport(sig: Uint8Array): Uint8Array {
   }
   const compact = sig.length === 65 ? sig.slice(0, 64) : sig;
   if (compact.length !== 64) {
-    throw new Error("signatureExport: invalid compact signature");
+    fail("signatureExport: invalid compact signature");
   }
   return derEncodeEcdsaSignature(compact);
 }
@@ -191,5 +199,5 @@ export function verify(
     format,
     lowS: wantLowS(opts),
   });
-  if (!ok) throw new Error(ERROR_BAD_SIGNATURE);
+  if (!ok) fail(ERROR_BAD_SIGNATURE);
 }

@@ -5,6 +5,7 @@ import {
   hexToBuffer,
   utf8ToBuffer,
 } from "./encoding";
+import { fail } from "../internal/errors";
 
 const TYPE_BUFFER = "buffer";
 const TYPE_ARRAY = "array";
@@ -404,7 +405,7 @@ export function utf8ToHex(utf8: string, prefixed = false): string {
 export function utf8ToNumber(utf8: string): number {
   const num = Number.parseInt(utf8, 10);
   if (!Number.isFinite(num) || !Number.isSafeInteger(num)) {
-    throw new Error("utf8ToNumber: value is not a safe integer");
+    fail("utf8ToNumber: value is not a safe integer");
   }
   return num;
 }

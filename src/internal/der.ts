@@ -1,4 +1,5 @@
 import { concatBuffers } from "../helpers/encoding";
+import { fail } from "./errors";
 
 /**
  * Decodes a secp256k1 ECDSA signature from ASN.1 DER into 64 compact bytes (r||s), each 32 bytes big-endian.
@@ -9,17 +10,17 @@ import { concatBuffers } from "../helpers/encoding";
  */
 export function derDecodeEcdsaSignature(der: Uint8Array): Uint8Array {
   if (der.length < 8 || der[0] !== 0x30) {
-    throw new Error("Invalid DER signature");
+    fail("Invalid DER signature");
   }
   const { value: seqLen, next: bodyStart } = readAsn1Length(der, 1);
   const bodyEnd = bodyStart + seqLen;
   if (bodyEnd > der.length) {
-    throw new Error("Truncated DER signature");
+    fail("Truncated DER signature");
   }
   const r = readInteger(der, bodyStart, bodyEnd);
   const s = readInteger(der, r.next, bodyEnd);
   if (s.next !== bodyEnd || bodyEnd !== der.length) {
-    throw new Error("DER signature: trailing data");
+    fail("DER signature: trailing data");
   }
   return concatBuffers(pad32(r.value), pad32(s.value));
 }
@@ -37,29 +38,29 @@ function readAsn1Length(
 ): { value: number; next: number } {
   const b = der.at(start);
   if (b === undefined) {
-    throw new Error("Truncated DER");
+    fail("Truncated DER");
   }
   if ((b & 0x80) === 0) {
     return { value: b, next: start + 1 };
   }
   const n = b & 0x7f;
   if (n === 0 || n > 4) {
-    throw new Error("Invalid DER length encoding");
+    fail("Invalid DER length encoding");
   }
   const payloadStart = start + 1;
   const nextAfterPayload = payloadStart + n;
   if (nextAfterPayload > der.length) {
-    throw new Error("Truncated DER length");
+    fail("Truncated DER length");
   }
   if (der[payloadStart] === 0) {
-    throw new Error("Invalid DER length encoding");
+    fail("Invalid DER length encoding");
   }
   let len = 0;
   for (let i = payloadStart; i < nextAfterPayload; i++) {
     len = (len << 8) | der[i];
   }
   if (len < 0x80) {
-    throw new Error("Invalid DER length encoding");
+    fail("Invalid DER length encoding");
   }
   return { value: len, next: nextAfterPayload };
 }
@@ -78,25 +79,25 @@ function readInteger(
   end: number,
 ): { value: Uint8Array; next: number } {
   if (der[start] !== 0x02) {
-    throw new Error("Expected DER INTEGER");
+    fail("Expected DER INTEGER");
   }
   const { value: len, next: valueStart } = readAsn1Length(der, start + 1);
   const valueEnd = valueStart + len;
   if (len === 0 || valueEnd > end) {
-    throw new Error("Truncated DER INTEGER");
+    fail("Truncated DER INTEGER");
   }
   let v = der.slice(valueStart, valueEnd);
   if ((v[0] & 0x80) !== 0) {
-    throw new Error("Invalid DER INTEGER");
+    fail("Invalid DER INTEGER");
   }
   if (v.length >= 2 && v[0] === 0) {
     if ((v[1] & 0x80) === 0) {
-      throw new Error("Invalid DER INTEGER");
+      fail("Invalid DER INTEGER");
     }
     v = v.slice(1);
   }
   if (v.length === 1 && v[0] === 0) {
-    throw new Error("Invalid DER INTEGER");
+    fail("Invalid DER INTEGER");
   }
   return { value: v, next: valueEnd };
 }
@@ -111,7 +112,7 @@ function pad32(b: Uint8Array): Uint8Array {
     return b;
   }
   if (b.length > 32) {
-    throw new Error("r/s component is too long");
+    fail("r/s component is too long");
   }
   const out = new Uint8Array(32);
   out.set(b, 32 - b.length);
@@ -147,7 +148,7 @@ export function encodeDerDefiniteLength(len: number): Uint8Array {
  */
 export function derEncodeEcdsaSignature(rs: Uint8Array): Uint8Array {
   if (rs.length !== 64) {
-    throw new Error("Expected 64 compact bytes");
+    fail("Expected 64 compact bytes");
   }
   const r = encodeInteger(rs.slice(0, 32));
   const s = encodeInteger(rs.slice(32, 64));

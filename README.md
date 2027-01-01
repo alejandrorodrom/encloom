@@ -110,9 +110,9 @@ Symbols exported per import path (types compile-time only). First column → [Mo
 | [`encloom/x25519`](#mod-encloom-x25519) | `generatePrivate`, `generateKeyPair`, `getPublic`, `derive` |
 | [`encloom/ecdh`](#mod-encloom-ecdh) | `derive` |
 | [`encloom/ecies`](#mod-encloom-ecies) | `encrypt`, `decrypt`, `encryptSync`, `decryptSync`, `serialize`, `deserialize` (legacy; subpath only) |
-| [`encloom/ecies-p384`](#mod-encloom-ecies-p384) | `generateKeyPair`, `encrypt`, `encryptSync`, `decrypt`, `decryptSync`, `serialize`, `deserialize`; types `EciesP384KeyPair`, `EciesP384Encrypted` |
+| [`encloom/ecies-p384`](#mod-encloom-ecies-p384) | `generateKeyPair`, `encrypt`, `encryptSync`, `decrypt`, `decryptSync`, `serialize`, `deserialize`, `serializeV2`, `deserializeV2`; types `EciesP384KeyPair`, `EciesP384Encrypted` |
 | [`encloom/ml-kem`](#mod-encloom-ml-kem) | `generateKeyPair`, `encapsulate`, `decapsulate`; types `MlKemKeyPair`, `MlKemEncapsulation`, `MlKemGenerateKeyPairOpts` |
-| [`encloom/hybrid-kem`](#mod-encloom-hybrid-kem) | `generateKeyPair`, `encrypt`, `encryptSync`, `decrypt`, `decryptSync`, `serialize`, `deserialize`; types `HybridPublicKey`, `HybridSecretKey`, `HybridKeyPair`, `HybridEncrypted` |
+| [`encloom/hybrid-kem`](#mod-encloom-hybrid-kem) | `generateKeyPair`, `encrypt`, `encryptSync`, `decrypt`, `decryptSync`, `serialize`, `deserialize`, `serializeV2`, `deserializeV2`; types `HybridPublicKey`, `HybridSecretKey`, `HybridKeyPair`, `HybridEncrypted` |
 | [`encloom/hpke`](#mod-encloom-hpke) | `generateKeyPair`, `encrypt`, `encryptSync`, `decrypt`, `decryptSync`, `serialize`, `deserialize`, `serializeV2`, `deserializeV2`; types `HpkeKeyPair`, `HpkeEncrypted` |
 | [`encloom/ml-dsa`](#mod-encloom-ml-dsa) | `mlDsa44`, `mlDsa65`, `mlDsa87` (`generateKeyPair`, `getPublic`, `sign`, `verify`); types `MlDsaKeyPair`, `MlDsaSignOpts` |
 | [`encloom/pbkdf2`](#mod-encloom-pbkdf2) | `pbkdf2`, `pbkdf2Sync` |
@@ -125,7 +125,8 @@ Symbols exported per import path (types compile-time only). First column → [Mo
 | [`encloom/helpers/byte-conversions`](#mod-helpers-byte-conversions) | Enc-utils–style string/byte helpers: [full list and symbol table](#mod-helpers-byte-conversions) (entire `byte-conversions` source is public) |
 | [`encloom/helpers/validators`](#mod-helpers-validators) | `assert`, `isScalar`, `isValidPrivateKey`, `equalConstTime`, `isValidKeyLength`, `checkPrivateKey`, `checkPublicKey`, `checkMessage` |
 | [`encloom/helpers/util`](#mod-helpers-util) | `isCompressed`, `isDecompressed`, `isPrefixed`, `sanitizePublicKey`, `exportRecoveryParam`, `importRecoveryParam`, `splitSignature`, `joinSignature`, `isValidDERSignature`, `sanitizeRSVSignature` |
-| [`encloom/helpers/types`](#mod-helpers-types) | Types: `Encrypted`, `KeyPair`, `EcdsaSignOpts`, `Signature`, `SignResult`, `Pbkdf2Digest`, `Pbkdf2Options`, `Pbkdf2Result`, `Argon2Options`, `Argon2Result`, `ScryptOptions`, `ScryptResult`, `MlKemKeyPair`, `MlKemGenerateKeyPairOpts`, `MlKemEncapsulation`, `HybridPublicKey`, `HybridSecretKey`, `HybridKeyPair`, `HybridEncrypted`, `HpkeKeyPair`, `HpkeEncrypted`, `EciesP384KeyPair`, `EciesP384Encrypted`, `MlDsaKeyPair`, `MlDsaSignOpts` |
+| [`encloom/helpers/types`](#mod-helpers-types) | Types: `Encrypted`, `KeyPair`, branded keys (`Secp256k1PrivateKey`, `Ed25519PrivateKey`, `X25519PrivateKey`, `P384SecretKey`, `MlKemPublicKey`, `HpkeSecretKey`, `MlDsaSecretKey`, …), `EcdsaSignOpts`, `Signature`, `SignResult`, `Pbkdf2Digest`, `Pbkdf2Options`, `Pbkdf2Result`, `Argon2Options`, `Argon2Result`, `ScryptOptions`, `ScryptResult`, `MlKemKeyPair`, `MlKemGenerateKeyPairOpts`, `MlKemEncapsulation`, `HybridPublicKey`, `HybridSecretKey`, `HybridKeyPair`, `HybridEncrypted`, `HpkeKeyPair`, `HpkeEncrypted`, `EciesP384KeyPair`, `EciesP384Encrypted`, `MlDsaKeyPair`, `MlDsaSignOpts` |
+| [`encloom/testing`](#sec-development) | Test-only: deterministic encrypt / encapsulate overrides and the ECDSA DER codec. Not for production. |
 
 <h4 id="mod-constants-list">Exported constants</h4>
 
@@ -133,9 +134,9 @@ Symbols exported per import path (types compile-time only). First column → [Mo
 
 Ed25519 / X25519: `ED25519_PRIVATE_KEY_LENGTH`, `ED25519_PUBLIC_KEY_LENGTH`, `ED25519_SIGNATURE_LENGTH`, `X25519_PRIVATE_KEY_LENGTH`, `X25519_PUBLIC_KEY_LENGTH`, `X25519_SHARED_SECRET_LENGTH`, `ERROR_ED25519_PRIVATE_KEY`, `ERROR_ED25519_PUBLIC_KEY`, `ERROR_ED25519_SIGNATURE`, `ERROR_ED25519_MESSAGE`, `ERROR_X25519_PRIVATE_KEY`, `ERROR_X25519_PUBLIC_KEY`, `ERROR_X25519_DERIVE`
 
-Post-quantum: `ML_KEM_1024_PUBLIC_KEY_LENGTH`, `ML_KEM_1024_SECRET_KEY_LENGTH`, `ML_KEM_1024_CIPHERTEXT_LENGTH`, `ML_KEM_SHARED_SECRET_LENGTH`, `ML_KEM_SEED_LENGTH`, `ML_KEM_ENCAPS_MSG_LENGTH`, `P384_SECRET_KEY_LENGTH`, `P384_PUBLIC_KEY_UNCOMPRESSED_LENGTH`, `P384_SHARED_SECRET_LENGTH`, `HYBRID_KEM_SUITE`, `HYBRID_KEM_KEY_LENGTH`, `HYBRID_KEM_IV_LENGTH`, `HPKE_MODE_BASE`, `HPKE_KEM_MLKEM1024_P384`, `HPKE_KDF_HKDF_SHA384`, `HPKE_AEAD_AES_256_GCM`, `HPKE_PUBLIC_KEY_LENGTH`, `HPKE_SECRET_KEY_LENGTH`, `HPKE_ENC_LENGTH`, `HPKE_ENCAPS_RANDOMNESS_LENGTH`, `HPKE_KEY_LENGTH`, `HPKE_NONCE_LENGTH`, `HYBRID_KEM_WIRE_VERSION`, `HYBRID_KEM_SERIALIZED_MIN_LENGTH`, `HPKE_SERIALIZED_MIN_LENGTH`, `HPKE_WIRE_VERSION_V2`, `HPKE_V2_SERIALIZED_MIN_LENGTH`, `ERROR_ML_KEM_PUBLIC_KEY`, `ERROR_ML_KEM_SECRET_KEY`, `ERROR_ML_KEM_CIPHERTEXT_LENGTH`, `ERROR_ML_KEM_SEED_LENGTH`, `ERROR_ML_KEM_ENCAPS_MSG_LENGTH`, `ERROR_HYBRID_KEM_PUBLIC_KEY`, `ERROR_HYBRID_KEM_SECRET_KEY`, `ERROR_HYBRID_KEM_CONTEXT`, `ERROR_HYBRID_KEM_PLAINTEXT`, `ERROR_HYBRID_KEM_IV_LENGTH`, `ERROR_HYBRID_KEM_DECRYPT`, `ERROR_HYBRID_KEM_ENCRYPTED`, `ERROR_HPKE_PUBLIC_KEY`, `ERROR_HPKE_SECRET_KEY`, `ERROR_HPKE_SEED_LENGTH`, `ERROR_HPKE_INPUT`, `ERROR_HPKE_ENCAPS_RANDOMNESS_LENGTH`, `ERROR_HPKE_DECRYPT`, `ERROR_HPKE_ENCRYPTED`
+Post-quantum: `ML_KEM_1024_PUBLIC_KEY_LENGTH`, `ML_KEM_1024_SECRET_KEY_LENGTH`, `ML_KEM_1024_CIPHERTEXT_LENGTH`, `ML_KEM_SHARED_SECRET_LENGTH`, `ML_KEM_SEED_LENGTH`, `ML_KEM_ENCAPS_MSG_LENGTH`, `P384_SECRET_KEY_LENGTH`, `P384_PUBLIC_KEY_UNCOMPRESSED_LENGTH`, `P384_SHARED_SECRET_LENGTH`, `HYBRID_KEM_SUITE`, `HYBRID_KEM_KEY_LENGTH`, `HYBRID_KEM_IV_LENGTH`, `HPKE_MODE_BASE`, `HPKE_KEM_MLKEM1024_P384`, `HPKE_KDF_HKDF_SHA384`, `HPKE_AEAD_AES_256_GCM`, `HPKE_PUBLIC_KEY_LENGTH`, `HPKE_SECRET_KEY_LENGTH`, `HPKE_ENC_LENGTH`, `HPKE_ENCAPS_RANDOMNESS_LENGTH`, `HPKE_KEY_LENGTH`, `HPKE_NONCE_LENGTH`, `HYBRID_KEM_WIRE_VERSION`, `HYBRID_KEM_SERIALIZED_MIN_LENGTH`, `HYBRID_KEM_WIRE_VERSION_V2`, `HYBRID_KEM_WIRE_SUITE_ID`, `HYBRID_KEM_V2_SERIALIZED_MIN_LENGTH`, `HPKE_SERIALIZED_MIN_LENGTH`, `HPKE_WIRE_VERSION_V2`, `HPKE_V2_SERIALIZED_MIN_LENGTH`, `ERROR_ML_KEM_PUBLIC_KEY`, `ERROR_ML_KEM_SECRET_KEY`, `ERROR_ML_KEM_CIPHERTEXT_LENGTH`, `ERROR_ML_KEM_SEED_LENGTH`, `ERROR_ML_KEM_ENCAPS_MSG_LENGTH`, `ERROR_HYBRID_KEM_PUBLIC_KEY`, `ERROR_HYBRID_KEM_SECRET_KEY`, `ERROR_HYBRID_KEM_CONTEXT`, `ERROR_HYBRID_KEM_PLAINTEXT`, `ERROR_HYBRID_KEM_IV_LENGTH`, `ERROR_HYBRID_KEM_DECRYPT`, `ERROR_HYBRID_KEM_ENCRYPTED`, `ERROR_HPKE_PUBLIC_KEY`, `ERROR_HPKE_SECRET_KEY`, `ERROR_HPKE_SEED_LENGTH`, `ERROR_HPKE_INPUT`, `ERROR_HPKE_ENCAPS_RANDOMNESS_LENGTH`, `ERROR_HPKE_DECRYPT`, `ERROR_HPKE_ENCRYPTED`
 
-P-384 ECIES: `ECIES_P384_SUITE`, `ECIES_P384_KEY_LENGTH`, `ECIES_P384_IV_LENGTH`, `ECIES_P384_WIRE_VERSION`, `ECIES_P384_SERIALIZED_MIN_LENGTH`, `ERROR_ECIES_P384_PUBLIC_KEY`, `ERROR_ECIES_P384_SECRET_KEY`, `ERROR_ECIES_P384_CONTEXT`, `ERROR_ECIES_P384_PLAINTEXT`, `ERROR_ECIES_P384_IV_LENGTH`, `ERROR_ECIES_P384_DECRYPT`, `ERROR_ECIES_P384_ENCRYPTED`
+P-384 ECIES: `ECIES_P384_SUITE`, `ECIES_P384_KEY_LENGTH`, `ECIES_P384_IV_LENGTH`, `ECIES_P384_WIRE_VERSION`, `ECIES_P384_SERIALIZED_MIN_LENGTH`, `ECIES_P384_WIRE_VERSION_V2`, `ECIES_P384_WIRE_SUITE_ID`, `ECIES_P384_V2_SERIALIZED_MIN_LENGTH`, `ERROR_ECIES_P384_PUBLIC_KEY`, `ERROR_ECIES_P384_SECRET_KEY`, `ERROR_ECIES_P384_CONTEXT`, `ERROR_ECIES_P384_PLAINTEXT`, `ERROR_ECIES_P384_IV_LENGTH`, `ERROR_ECIES_P384_DECRYPT`, `ERROR_ECIES_P384_ENCRYPTED`
 
 KDF: `ARGON2_DEFAULT_M`, `ARGON2_DEFAULT_T`, `ARGON2_DEFAULT_P`, `SCRYPT_DEFAULT_N`, `SCRYPT_DEFAULT_R`, `SCRYPT_DEFAULT_P`
 
@@ -192,6 +193,10 @@ Allowed paths match the “Import path” column in [Quick reference](#sec-refer
 | `npm test` | Unit tests (Vitest) |
 | `npm run test:coverage` | Tests + V8 coverage (`coverage/lcov.info`; used in CI for [Coveralls](https://coveralls.io/github/alejandrorodrom/encloom)) |
 | `npm run build` | Bundles `dist/` (ESM + CJS) and declaration files |
+
+**`encloom/testing`.** Deterministic encrypt / encapsulate helpers and the ECDSA DER codec used by this repository's tests. Import as `encloom/testing`. Production `encrypt` / `encapsulate` do not accept those overrides.
+
+Library errors are `EncloomError` instances with a stable `code` (`ERR_AES_GCM_DECRYPT`, `ERR_HYBRID_KEM_DECRYPT`, …). Branch on `code`, not on `message`. Decrypt / open failures keep one generic code.
 
 Maintainer-only (not part of the published package API): see **`package.json`** for local scripts; `scripts/build.mjs` is the bundler for `dist/` and is not part of the published install.
 
@@ -629,6 +634,7 @@ bufferToUtf8(out);
 | `encrypt` / `encryptSync` | `recipient` (97), `plaintext`, `context` (non-empty) | `EciesP384Encrypted` |
 | `decrypt` / `decryptSync` | `secretKey` (48), `encrypted`, `context` | plaintext |
 | `serialize` / `deserialize` | `EciesP384Encrypted` ↔ bytes | `version (0x01) ‖ ephemeralPublicKey (97) ‖ iv (12) ‖ ciphertext` |
+| `serializeV2` / `deserializeV2` | `EciesP384Encrypted` ↔ bytes | `version (0x03) ‖ suite (0x0001) ‖ ephemeralPublicKey ‖ iv ‖ ciphertext` |
 
 `publicKey` and `ephemeralPublicKey` are uncompressed P-384 points (`0x04 ‖ X ‖ Y`).
 
@@ -717,7 +723,7 @@ const credentials = JSON.parse(bufferToUtf8(plaintext));
 
 **Sync variants.** `encryptSync` / `decryptSync` take the same arguments and return values directly.
 
-**Optional binary format.** `serialize(encrypted)` returns `0x01 ‖ ephemeralPublicKey ‖ iv ‖ ciphertext` (126 + plaintext length bytes). `deserialize(bytes)` copies the fields and rejects a short buffer or unknown version with `ERROR_ECIES_P384_DECRYPT`. `encloom/hybrid-kem` also uses version `0x01`, so keep `alg: ECIES_P384_SUITE` next to the bytes.
+**Optional binary format.** `serialize(encrypted)` returns `0x01 ‖ ephemeralPublicKey ‖ iv ‖ ciphertext` (126 + plaintext length bytes). `deserialize(bytes)` copies the fields and rejects a short buffer or unknown version with `ERROR_ECIES_P384_DECRYPT`. The 2.5-compatible `0x01` byte is shared with `hybrid-kem`, so keep `alg: ECIES_P384_SUITE` next to those bytes. For storage, `serializeV2` / `deserializeV2` use `0x03 ‖ suite 0x0001 ‖ ephemeralPublicKey ‖ iv ‖ ciphertext`.
 
 ```ts
 import { encrypt, decrypt, serialize, deserialize } from "encloom/ecies-p384";
@@ -826,7 +832,7 @@ ECIES on secp256k1 is broken by a large quantum computer ("harvest now, decrypt 
 
 - `context` — bytes that bind a ciphertext to a purpose (e.g. ``utf8ToBuffer(`example.com/login/v1/${keyId}`)``). Both sides must pass identical bytes. Use a different context per purpose and version.
 - How to identify and rotate recipient keys (key ids, expiry, distribution endpoint).
-- How to transport the output (JSON + Base64, binary, headers, …). encloom returns plain `Uint8Array` fields; `ecies-p384`, `hybrid-kem` and `hpke` also offer optional `serialize` / `deserialize` to a single byte string (see each module), but you are free to use any other encoding. Store an `alg` field next to each message (`ECIES_P384_SUITE`, `HYBRID_KEM_SUITE`, or `hpke-0x0051-0x0002-0x0002`): `ecies-p384` and `hybrid-kem` serialized payloads both start with version `0x01`, so the first byte does not identify the suite.
+- How to transport the output (JSON + Base64, binary, headers, …). encloom returns plain `Uint8Array` fields; `ecies-p384`, `hybrid-kem` and `hpke` also offer optional `serialize` / `deserialize` to a single byte string (see each module), but you are free to use any other encoding. Default `serialize` for `ecies-p384` and `hybrid-kem` still starts with `0x01` (2.5-compatible). Prefer `serializeV2` for storage: those envelopes start with `0x03` / `0x04` and a suite id. HPKE `serializeV2` starts with `0x02`. Still store `alg` if you persist the default layouts.
 - `aad` (HPKE only) — extra bytes authenticated but not encrypted (e.g. a request id).
 
 **Sizes at a glance.**
@@ -840,7 +846,7 @@ ECIES on secp256k1 is broken by a large quantum computer ("harvest now, decrypt 
 **Warnings.**
 
 - `@noble/post-quantum` (ML-KEM) is pre-1.0, self-audited and **has not been independently audited yet**; `@noble/curves`, `@noble/hashes` and `@noble/ciphers` are independently audited. encloom depends on **`@noble/post-quantum` `~0.8.2`**: patch releases (bug and security fixes) reach you without waiting for encloom, while a `0.9` release, which in `0.x` may change behavior, needs a deliberate encloom upgrade that re-runs every test vector. Evaluate this for your threat model.
-- **Store `alg` next to every persisted or transmitted message.** `encloom/ecies-p384` and `encloom/hybrid-kem` both serialize with version byte `0x01`. `encloom/hpke` `serialize` has no version byte; `serializeV2` starts with `0x02` and the suite ids. Use `ECIES_P384_SUITE`, `HYBRID_KEM_SUITE`, or `hpke-0x0051-0x0002-0x0002` so the recipient picks the matching decryptor. HPKE has no suite-name constant; the three numeric ids (`HPKE_KEM_MLKEM1024_P384`, `HPKE_KDF_HKDF_SHA384`, `HPKE_AEAD_AES_256_GCM`) are `0x0051`, `0x0002` and `0x0002`.
+- **Store `alg` next to every persisted or transmitted message** that uses a default layout. `encloom/ecies-p384` and `encloom/hybrid-kem` default `serialize` both use version byte `0x01`. `encloom/hpke` `serialize` has no version byte. For storage, use `serializeV2`: HPKE `0x02` plus RFC 9180 suite ids, `ecies-p384` `0x03` plus suite `0x0001`, `hybrid-kem` `0x04` plus suite `0x0002`. Use `ECIES_P384_SUITE`, `HYBRID_KEM_SUITE`, or `hpke-0x0051-0x0002-0x0002` so the recipient picks the matching decryptor. HPKE has no suite-name constant; the three numeric ids (`HPKE_KEM_MLKEM1024_P384`, `HPKE_KDF_HKDF_SHA384`, `HPKE_AEAD_AES_256_GCM`) are `0x0051`, `0x0002` and `0x0002`.
 - **Do not persist `encloom/hpke` ciphertexts long term on their own.** The KEM `0x0051` is still an IETF draft (`draft-ietf-hpke-pq-05`); a later draft or the final RFC may change the construction. If you store HPKE output, keep an external version/algorithm field next to it (e.g. `{ v, alg: "hpke-0x0051-0x0002-0x0002", enc, ciphertext }`) so you can re-encrypt or migrate. `encloom/hybrid-kem` is fully specified in this README and is not tied to a draft.
 - **GitHub Code Scanning / CodeQL.** If your project runs CodeQL, import **only the subpaths that do not use secp256k1** (`encloom/ml-kem`, `encloom/hybrid-kem`, `encloom/hpke`, `encloom/ml-dsa`, `encloom/ecies-p384`, `encloom/ed25519`, `encloom/x25519`) and avoid the root barrel `"encloom"`: the barrel pulls in secp256k1 (now via `@noble/curves/secp256k1.js`), which can raise CWE-327 alerts that do not apply to those modules. Those bundles do not reference secp256k1 (checked in CI). The root no longer depends on `@noble/secp256k1`.
 - The HPKE KEM `MLKEM1024-P384` (`0x0051`) comes from IETF/IRTF **drafts** (`draft-ietf-hpke-pq`, `draft-irtf-cfrg-concrete-hybrid-kems`). encloom matches the published test vectors of `draft-ietf-hpke-pq-05`; a later draft or the final RFC could change the construction.
@@ -961,6 +967,7 @@ const same = decapsulate(ciphertext, bob.secretKey);
 | `encrypt` / `encryptSync` | `recipient: HybridPublicKey`, `plaintext`, `context` (non-empty) | `HybridEncrypted` |
 | `decrypt` / `decryptSync` | `secret: HybridSecretKey`, `encrypted: HybridEncrypted`, `context` | plaintext |
 | `serialize` / `deserialize` | `HybridEncrypted` ↔ bytes | `version (0x01) ‖ mlKemCiphertext (1568) ‖ ephemeralPublicKey (97) ‖ iv (12) ‖ ciphertext` |
+| `serializeV2` / `deserializeV2` | `HybridEncrypted` ↔ bytes | `version (0x04) ‖ suite (0x0002) ‖ mlKemCiphertext ‖ ephemeralPublicKey ‖ iv ‖ ciphertext` |
 
 | Type | Fields |
 |------|--------|
@@ -1071,7 +1078,7 @@ const credentials = JSON.parse(bufferToUtf8(plaintext));
 
 **Sync variants.** `encryptSync` / `decryptSync` take the same arguments and return values directly (the async versions only wrap them in a `Promise`).
 
-**Optional binary format.** `serialize(encrypted)` returns `0x01 ‖ mlKemCiphertext ‖ ephemeralPublicKey ‖ iv ‖ ciphertext` (1694 + plaintext length bytes). Every field except the last has a fixed length, so there are no length prefixes; the leading byte is the format version. `encloom/ecies-p384` uses the same `0x01`, so keep `alg: HYBRID_KEM_SUITE` next to the bytes. `deserialize(bytes)` copies the fields and rejects a short buffer or unknown version with the same generic `ERROR_HYBRID_KEM_DECRYPT`. The version byte is not authenticated on its own, but a payload relabelled to another version cannot decrypt. `context` still carries your application's purpose, version and `keyId`.
+**Optional binary format.** `serialize(encrypted)` returns `0x01 ‖ mlKemCiphertext ‖ ephemeralPublicKey ‖ iv ‖ ciphertext` (1694 + plaintext length bytes). Every field except the last has a fixed length, so there are no length prefixes; the leading byte is the format version. The 2.5-compatible `0x01` is shared with `ecies-p384`, so keep `alg: HYBRID_KEM_SUITE` next to those bytes. For storage, `serializeV2` / `deserializeV2` use `0x04 ‖ suite 0x0002 ‖ mlKemCiphertext ‖ ephemeralPublicKey ‖ iv ‖ ciphertext`. `deserialize(bytes)` copies the fields and rejects a short buffer or unknown version with the same generic `ERROR_HYBRID_KEM_DECRYPT`. The version byte is not authenticated on its own, but a payload relabelled to another version cannot decrypt. `context` still carries your application's purpose, version and `keyId`.
 
 ```ts
 import { encrypt, decrypt, serialize, deserialize } from "encloom/hybrid-kem";
@@ -1294,7 +1301,7 @@ mlDsa65.verify(pair.publicKey, msg, sig, { context });
 1. **Recipient (usually the server):** generate a new key pair with the new module next to the existing secp256k1 key. Keep both.
 2. **Publish** the new public key with an id and a version marker (e.g. `{ keyId, alg: ECIES_P384_SUITE }`, `{ keyId, alg: HYBRID_KEM_SUITE }` or `alg: "hpke-0x0051-0x0002-0x0002"`). Never reuse a `keyId`.
 3. **Pick a `context`** per purpose and version, e.g. `example.com/login/v2/<keyId>`. Both sides build the same bytes; include the payload version and `keyId` so a ciphertext cannot be relabelled as another version or key.
-4. **Label every message with `alg`** (and, during a migration, a field like `v: 2`, a header, or a different endpoint) so the recipient knows which decryptor to call. `ecies-p384` and `hybrid-kem` serialized payloads both start with `0x01`.
+4. **Label every message with `alg`** (and, during a migration, a field like `v: 2`, a header, or a different endpoint) so the recipient knows which decryptor to call. Default `serialize` for `ecies-p384` and `hybrid-kem` both start with `0x01`; `serializeV2` uses distinct version and suite ids.
 5. **Sender:** switch from `encrypt(publicKey, msg)` of `encloom/ecies` to `encrypt(publicKey, msg, context)` of `encloom/ecies-p384`, `encrypt(recipient, msg, context)` of `encloom/hybrid-kem`, or `encrypt(publicKey, msg, context)` of `encloom/hpke`, and encode the returned fields.
 6. **Recipient:** accept both versions during the transition; reject unknown versions with the same generic error.
 7. **Retire ECIES** once old clients are gone: stop accepting `v: 1`, then destroy the secp256k1 key.

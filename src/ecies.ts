@@ -2,7 +2,6 @@ import {
   aesCbcDecrypt,
   aesCbcDecryptSync,
 } from "./internal/aes-cbc";
-import { derive } from "./ecdh";
 import { compress, decompress } from "./ecdsa";
 import {
   assert,
@@ -13,8 +12,8 @@ import {
   hmacSha256Verify,
   hmacSha256VerifySync,
 } from "./hmac";
-import { sha512, sha512Sync } from "./internal/sha512";
 import { wipe } from "./internal/bytes";
+import { getEciesKeys, getEciesKeysSync } from "./internal/ecies-kdf";
 import {
   encrypt as encryptInternal,
   encryptSync as encryptSyncInternal,
@@ -24,55 +23,9 @@ import {
   ERROR_BAD_MAC,
   ERROR_ECIES_SERIALIZED_LENGTH,
   IV_LENGTH,
-  KEY_LENGTH,
-  LENGTH_0,
   MAC_LENGTH,
   PREFIXED_KEY_LENGTH,
 } from "./constants";
-
-function getSharedKey(privateKey: Uint8Array, publicKey: Uint8Array) {
-  const pub = decompress(publicKey);
-  return derive(privateKey, pub);
-}
-
-function getEncryptionKey(hash: Uint8Array) {
-  return hash.slice(LENGTH_0, KEY_LENGTH);
-}
-
-function getMacKey(hash: Uint8Array) {
-  return hash.slice(KEY_LENGTH);
-}
-
-async function getEciesKeys(
-  privateKey: Uint8Array,
-  publicKey: Uint8Array
-): Promise<{ encryptionKey: Uint8Array; macKey: Uint8Array }> {
-  const sharedKey = getSharedKey(privateKey, publicKey);
-  try {
-    const hash = await sha512(sharedKey);
-    try {
-      return { encryptionKey: getEncryptionKey(hash), macKey: getMacKey(hash) };
-    } finally {
-      wipe(hash);
-    }
-  } finally {
-    wipe(sharedKey);
-  }
-}
-
-function getEciesKeysSync(privateKey: Uint8Array, publicKey: Uint8Array) {
-  const sharedKey = getSharedKey(privateKey, publicKey);
-  try {
-    const hash = sha512Sync(sharedKey);
-    try {
-      return { encryptionKey: getEncryptionKey(hash), macKey: getMacKey(hash) };
-    } finally {
-      wipe(hash);
-    }
-  } finally {
-    wipe(sharedKey);
-  }
-}
 
 /**
  * Encrypts a message with ECIES.
@@ -183,7 +136,7 @@ export function serialize(opts: Encrypted): Uint8Array {
  */
 export function deserialize(buf: Uint8Array): Encrypted {
   assert(buf.length >= ECIES_SERIALIZED_MIN_LENGTH, ERROR_ECIES_SERIALIZED_LENGTH);
-  const slice0 = LENGTH_0;
+  const slice0 = 0;
   const slice1 = slice0 + IV_LENGTH;
   const slice2 = slice1 + PREFIXED_KEY_LENGTH;
   const slice3 = slice2 + MAC_LENGTH;

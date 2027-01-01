@@ -21,10 +21,13 @@ import {
   ERROR_ML_KEM_SEED_LENGTH,
   HYBRID_KEM_SERIALIZED_MIN_LENGTH,
   HYBRID_KEM_SUITE,
+  HYBRID_KEM_V2_SERIALIZED_MIN_LENGTH,
+  HYBRID_KEM_WIRE_SUITE_ID,
   HYBRID_KEM_WIRE_VERSION,
+  HYBRID_KEM_WIRE_VERSION_V2,
 } from "../src/constants.js";
 import { utf8ToBuffer } from "../src/helpers/encoding.js";
-import { encryptSync as encryptSyncInternal } from "../src/internal/hybrid-kem.js";
+import { hybridKemEncryptSync as encryptSyncInternal } from "../src/testing.js";
 import type {
   HybridEncrypted,
   HybridPublicKey,
@@ -40,9 +43,11 @@ import {
   decryptSync,
   encrypt,
   deserialize,
+  deserializeV2,
   encryptSync,
   generateKeyPair,
   serialize,
+  serializeV2,
 } from "../src/hybrid-kem.js";
 
 interface HybridVector {
@@ -228,6 +233,42 @@ describe("hybrid-kem", () => {
         serialize({ ...enc, iv: new Uint8Array(16) }),
       ).toThrow(ERROR_HYBRID_KEM_ENCRYPTED);
       expect(() => serialize(null as unknown as HybridEncrypted)).toThrow(
+        ERROR_HYBRID_KEM_ENCRYPTED,
+      );
+    });
+  });
+
+  describe("serializeV2 / deserializeV2", () => {
+    const { publicKey, secretKey } = generateKeyPair();
+    const enc = encryptSync(publicKey, message, context);
+
+    it("round-trips with a distinct version and suite id", () => {
+      const wire = serializeV2(enc);
+      expect(wire.length).toBe(HYBRID_KEM_V2_SERIALIZED_MIN_LENGTH + message.length);
+      expect(wire[0]).toBe(HYBRID_KEM_WIRE_VERSION_V2);
+      expect((wire[1] << 8) | wire[2]).toBe(HYBRID_KEM_WIRE_SUITE_ID);
+      expect(decryptSync(secretKey, deserializeV2(wire), context)).toEqual(message);
+      expect(() => deserialize(wire)).toThrow(ERROR_HYBRID_KEM_DECRYPT);
+      expect(() => deserializeV2(serialize(enc))).toThrow(ERROR_HYBRID_KEM_DECRYPT);
+    });
+
+    it("rejects a short buffer, unknown version or mismatched suite", () => {
+      const wire = serializeV2(enc);
+      const badVersion = wire.slice();
+      badVersion[0] = 0x01;
+      const badSuite = wire.slice();
+      badSuite[2] = 0x01;
+      const cases = [
+        wire.subarray(0, HYBRID_KEM_V2_SERIALIZED_MIN_LENGTH - 1),
+        badVersion,
+        badSuite,
+        null,
+        "x",
+      ] as unknown as Uint8Array[];
+      for (const bad of cases) {
+        expect(() => deserializeV2(bad)).toThrow(ERROR_HYBRID_KEM_DECRYPT);
+      }
+      expect(() => serializeV2({ ...enc, iv: new Uint8Array(16) })).toThrow(
         ERROR_HYBRID_KEM_ENCRYPTED,
       );
     });

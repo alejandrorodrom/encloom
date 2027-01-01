@@ -25,11 +25,17 @@ import {
   ML_DSA_CONTEXT_MAX_LENGTH,
   ML_DSA_SEED_LENGTH,
 } from "./constants";
-import type { MlDsaKeyPair, MlDsaSignOpts } from "./helpers/types";
+import type {
+  MlDsaKeyPair,
+  MlDsaPublicKey,
+  MlDsaSecretKey,
+  MlDsaSignOpts,
+} from "./helpers/types";
 import { assert } from "./internal/assert";
 import { isBytesOfLength } from "./internal/bytes";
 import { attachSecrets } from "./internal/secrets";
 import { randomBytes } from "./random";
+import { fail } from "./internal/errors";
 
 export type { MlDsaKeyPair, MlDsaSignOpts } from "./helpers/types";
 
@@ -60,7 +66,7 @@ interface MlDsaLengths {
 
 export interface MlDsaApi {
   generateKeyPair: (seed?: Uint8Array) => MlDsaKeyPair;
-  getPublic: (secretKey: Uint8Array) => Uint8Array;
+  getPublic: (secretKey: Uint8Array) => MlDsaPublicKey;
   sign: (
     secretKey: Uint8Array,
     msg: Uint8Array,
@@ -91,15 +97,18 @@ function createMlDsa(impl: MlDsaImpl, lengths: MlDsaLengths): MlDsaApi {
     const usedSeed = seed?.slice() ?? randomBytes(ML_DSA_SEED_LENGTH);
     try {
       const { publicKey, secretKey } = impl.keygen(usedSeed);
-      return attachSecrets({ publicKey }, { secretKey });
+      return attachSecrets(
+        { publicKey: publicKey as MlDsaPublicKey },
+        { secretKey: secretKey as MlDsaSecretKey },
+      );
     } finally {
       usedSeed.fill(0);
     }
   }
 
-  function getPublic(secretKey: Uint8Array): Uint8Array {
+  function getPublic(secretKey: Uint8Array): MlDsaPublicKey {
     assert(isBytesOfLength(secretKey, lengths.secretKey), lengths.secretKeyError);
-    return impl.getPublicKey(secretKey);
+    return impl.getPublicKey(secretKey) as MlDsaPublicKey;
   }
 
   function sign(
@@ -128,9 +137,9 @@ function createMlDsa(impl: MlDsaImpl, lengths: MlDsaLengths): MlDsaApi {
         return;
       }
     } catch {
-      throw new Error(ERROR_BAD_SIGNATURE);
+      fail(ERROR_BAD_SIGNATURE);
     }
-    throw new Error(ERROR_BAD_SIGNATURE);
+    fail(ERROR_BAD_SIGNATURE);
   }
 
   return { generateKeyPair, getPublic, sign, verify };

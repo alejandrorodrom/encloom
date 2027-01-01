@@ -19,6 +19,7 @@ import type {
 import { assert } from "./internal/assert";
 import { wipe } from "./internal/bytes";
 import { randomBytes } from "./random";
+import { fail } from "./internal/errors";
 
 export type { Pbkdf2Digest, Pbkdf2Options, Pbkdf2Result } from "./helpers/types";
 
@@ -26,7 +27,7 @@ function getSubtleCrypto(): SubtleCrypto {
   const cryptoApi = (globalThis as { crypto?: Crypto }).crypto;
   const subtle = cryptoApi?.subtle;
   if (subtle === undefined) {
-    throw new Error("PBKDF2: Web Crypto API is not available");
+    fail("PBKDF2: Web Crypto API is not available");
   }
   return subtle;
 }

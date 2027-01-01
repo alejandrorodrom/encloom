@@ -7,23 +7,24 @@ import {
   ERROR_AES_GCM_KEY_LENGTH,
   ERROR_AES_GCM_NONCE_LENGTH,
 } from "./constants";
+import { fail } from "./internal/errors";
 
 function assertAesGcmKey(key: Uint8Array): void {
   const len = key.length;
   if (len !== 16 && len !== 24 && len !== 32) {
-    throw new Error(ERROR_AES_GCM_KEY_LENGTH);
+    fail(ERROR_AES_GCM_KEY_LENGTH);
   }
 }
 
 function assertAesGcmNonce(nonce: Uint8Array): void {
   if (nonce.length !== AES_GCM_NONCE_LENGTH) {
-    throw new Error(ERROR_AES_GCM_NONCE_LENGTH);
+    fail(ERROR_AES_GCM_NONCE_LENGTH);
   }
 }
 
 function assertAesGcmCiphertext(ct: Uint8Array): void {
   if (ct.length < AES_GCM_TAG_LENGTH) {
-    throw new Error(ERROR_AES_GCM_CIPHERTEXT_LENGTH);
+    fail(ERROR_AES_GCM_CIPHERTEXT_LENGTH);
   }
 }
 
@@ -110,6 +111,6 @@ export function aesGcmDecryptSync(
   try {
     return gcm(key, nonce, aad).decrypt(ciphertext);
   } catch {
-    throw new Error(ERROR_AES_GCM_DECRYPT);
+    fail(ERROR_AES_GCM_DECRYPT);
   }
 }

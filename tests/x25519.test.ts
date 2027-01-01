@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { inspect } from "node:util";
 import { describe, expect, it } from "vitest";
 import {
@@ -18,6 +19,19 @@ function u8(hex: string): Uint8Array {
 
 function hexOf(buf: Uint8Array): string {
   return Buffer.from(buf).toString("hex");
+}
+
+interface WycheproofXdh {
+  testGroups: {
+    tests: {
+      tcId: number;
+      public: string;
+      private: string;
+      shared: string;
+      flags: string[];
+      result: "valid" | "invalid" | "acceptable";
+    }[];
+  }[];
 }
 
 describe("x25519", () => {
@@ -60,5 +74,45 @@ describe("x25519", () => {
     expect(() => derive(new Uint8Array(31), publicKey)).toThrow(ERROR_X25519_PRIVATE_KEY);
     expect(() => derive(privateKey, new Uint8Array(31))).toThrow(ERROR_X25519_PUBLIC_KEY);
     expect(() => derive(privateKey, new Uint8Array(32))).toThrow(ERROR_X25519_DERIVE);
+  });
+
+  it("matches Wycheproof x25519_test (C2SP cb2308f)", () => {
+    const vectors = JSON.parse(
+      readFileSync(new URL("./vectors/x25519_test.json", import.meta.url), "utf8"),
+    ) as WycheproofXdh;
+    let passed = 0;
+    let total = 0;
+    let zeroRejected = 0;
+    for (const group of vectors.testGroups) {
+      for (const test of group.tests) {
+        total += 1;
+        const priv = u8(test.private);
+        const pub = u8(test.public);
+        let shared: Uint8Array | undefined;
+        try {
+          shared = derive(priv, pub);
+        } catch {
+          shared = undefined;
+        }
+        const zeroSecret =
+          test.flags.includes("ZeroSharedSecret") ||
+          test.flags.includes("LowOrderPublic");
+        if (test.result === "valid") {
+          expect(shared, `tc ${String(test.tcId)} should derive`).toBeDefined();
+          expect(hexOf(shared!)).toBe(test.shared);
+        } else if (zeroSecret) {
+          expect(shared, `tc ${String(test.tcId)} must reject a zero secret`).toBeUndefined();
+          zeroRejected += 1;
+        } else if (test.result === "invalid") {
+          expect(shared, `tc ${String(test.tcId)} should reject`).toBeUndefined();
+        } else if (shared !== undefined) {
+          expect(hexOf(shared)).toBe(test.shared);
+        }
+        passed += 1;
+      }
+    }
+    expect(total).toBe(518);
+    expect(passed).toBe(518);
+    expect(zeroRejected).toBe(31);
   });
 });

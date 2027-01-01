@@ -98,6 +98,13 @@ export const HYBRID_KEM_IV_LENGTH = LENGTH_12;
 export const HYBRID_KEM_WIRE_VERSION = 0x01;
 /** `version (1) ‖ mlKemCiphertext (1568) ‖ ephemeralPublicKey (97) ‖ iv (12) ‖ ciphertext (≥ 16)`. */
 export const HYBRID_KEM_SERIALIZED_MIN_LENGTH = 1694;
+/** hybrid-kem storage wire: version `0x04` plus suite id `0x0002`. Distinct from `0x01` and HPKE `0x02`. */
+export const HYBRID_KEM_WIRE_VERSION_V2 = 0x04;
+export const HYBRID_KEM_WIRE_SUITE_ID = 0x0002;
+/**
+ * `version (1) ‖ suite (2) ‖ mlKemCiphertext (1568) ‖ ephemeralPublicKey (97) ‖ iv (12) ‖ ciphertext (≥ 16)`.
+ */
+export const HYBRID_KEM_V2_SERIALIZED_MIN_LENGTH = 1696;
 
 export const HPKE_MODE_BASE = 0x00;
 export const HPKE_KEM_MLKEM1024_P384 = 0x0051;
@@ -125,6 +132,13 @@ export const ECIES_P384_IV_LENGTH = LENGTH_12;
 export const ECIES_P384_WIRE_VERSION = 0x01;
 /** `version (1) ‖ ephemeralPublicKey (97) ‖ iv (12) ‖ ciphertext (≥ 16)`. */
 export const ECIES_P384_SERIALIZED_MIN_LENGTH = 126;
+/** ecies-p384 storage wire: version `0x03` plus suite id `0x0001`. Distinct from `0x01`, HPKE `0x02` and hybrid-kem `0x04`. */
+export const ECIES_P384_WIRE_VERSION_V2 = 0x03;
+export const ECIES_P384_WIRE_SUITE_ID = 0x0001;
+/**
+ * `version (1) ‖ suite (2) ‖ ephemeralPublicKey (97) ‖ iv (12) ‖ ciphertext (≥ 16)`.
+ */
+export const ECIES_P384_V2_SERIALIZED_MIN_LENGTH = 128;
 
 export const ERROR_BAD_MAC = "Bad MAC";
 export const ERROR_BAD_SIGNATURE = "Bad signature";
