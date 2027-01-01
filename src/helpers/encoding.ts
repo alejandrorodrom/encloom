@@ -5,6 +5,8 @@ import {
 } from "../constants";
 import { fail } from "../internal/errors";
 
+export { EncloomError, isEncloomError } from "../internal/errors";
+
 const textEncoder = new TextEncoder();
 const textDecoder = new TextDecoder();
 

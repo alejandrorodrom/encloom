@@ -1,6 +1,8 @@
 import { isValidKeyLength } from "./internal/bytes";
 import { fail } from "./internal/errors";
 
+export { EncloomError, isEncloomError } from "./internal/errors";
+
 /**
  * Generates cryptographically secure random bytes.
  * @param length Number of bytes to generate.

@@ -12,6 +12,8 @@ import { assert } from "./internal/assert";
 import { wipe } from "./internal/bytes";
 import { randomBytes } from "./random";
 
+export { EncloomError, isEncloomError } from "./internal/errors";
+
 export type { Argon2Options, Argon2Result } from "./helpers/types";
 
 interface ResolvedArgon2 {
@@ -23,17 +25,36 @@ interface ResolvedArgon2 {
   keyLength: number;
 }
 
+/** OWASP Argon2id rows (Password Storage Cheat Sheet), trading memory for iterations. */
+const OWASP_ARGON2_ROWS: readonly (readonly [number, number, number])[] = [
+  [47_104, 1, 1],
+  [19_456, 2, 1],
+  [12_288, 3, 1],
+  [9_216, 4, 1],
+  [7_168, 5, 1],
+];
+
+const ARGON2_MAX_T = 16;
+const ARGON2_MAX_M = 2_097_152;
+const ARGON2_MAX_P = 16;
+
+function meetsOwaspArgon2Floor(m: number, t: number, p: number): boolean {
+  return OWASP_ARGON2_ROWS.some(
+    ([rowM, rowT, rowP]) => m >= rowM && t >= rowT && p >= rowP,
+  );
+}
+
 function resolveArgon2Params(
   password: Uint8Array,
   options?: Argon2Options,
 ): ResolvedArgon2 {
-  const passwordBytes = Uint8Array.from(password);
-  assert(passwordBytes.length > 0, "Argon2id: password must not be empty");
+  assert(password instanceof Uint8Array, "Argon2id: password must not be empty");
+  assert(password.length > 0, "Argon2id: password must not be empty");
 
   const salt = options?.salt ?? randomBytes(LENGTH_16);
-  const saltBytes = Uint8Array.from(salt);
+  assert(salt instanceof Uint8Array, `Argon2id: salt must be at least ${LENGTH_16} bytes`);
   assert(
-    saltBytes.length >= LENGTH_16,
+    salt.length >= LENGTH_16,
     `Argon2id: salt must be at least ${LENGTH_16} bytes`,
   );
 
@@ -43,10 +64,14 @@ function resolveArgon2Params(
   assert(Number.isInteger(t) && t >= 1, "Argon2id: t must be an integer >= 1");
   assert(Number.isInteger(m) && m >= 8, "Argon2id: m must be an integer >= 8");
   assert(Number.isInteger(p) && p >= 1, "Argon2id: p must be an integer >= 1");
+  assert(t <= ARGON2_MAX_T, `Argon2id: t must be an integer <= ${String(ARGON2_MAX_T)}`);
+  assert(m <= ARGON2_MAX_M, `Argon2id: m must be an integer <= ${String(ARGON2_MAX_M)}`);
+  assert(p <= ARGON2_MAX_P, `Argon2id: p must be an integer <= ${String(ARGON2_MAX_P)}`);
+  assert(m >= 8 * p, "Argon2id: m must be at least 8*p");
   if (options?.allowLegacy !== true) {
     assert(
-      t >= ARGON2_DEFAULT_T && m >= ARGON2_DEFAULT_M && p >= ARGON2_DEFAULT_P,
-      `Argon2id: costs must be at least t=${String(ARGON2_DEFAULT_T)}, m=${String(ARGON2_DEFAULT_M)}, p=${String(ARGON2_DEFAULT_P)} (OWASP); pass allowLegacy: true to re-derive with lower costs`,
+      meetsOwaspArgon2Floor(m, t, p),
+      "Argon2id: costs must match an OWASP minimum (m=47104 t=1, m=19456 t=2, m=12288 t=3, m=9216 t=4, or m=7168 t=5, with p>=1); pass allowLegacy: true to re-derive with lower costs",
     );
   }
 
@@ -58,6 +83,8 @@ function resolveArgon2Params(
     `Argon2id: keyLength must be an integer from ${LENGTH_16} to ${MAX_KEY_LENGTH}`,
   );
 
+  const passwordBytes = Uint8Array.from(password);
+  const saltBytes = Uint8Array.from(salt);
   return { passwordBytes, saltBytes, t, m, p, keyLength };
 }
 
@@ -75,7 +102,9 @@ function toResult(key: Uint8Array, params: ResolvedArgon2): Argon2Result {
  * Derives a key from a password using Argon2id (RFC 9106).
  *
  * Defaults: random 16-byte salt, OWASP `t=2`, `m=19456` KiB, `p=1`, 32-octet key.
- * Costs below that floor are rejected unless `allowLegacy: true`.
+ * The other OWASP rows (`m=47104 t=1`, `m=12288 t=3`, `m=9216 t=4`, `m=7168 t=5`)
+ * are accepted. Costs below every OWASP row are rejected unless `allowLegacy: true`.
+ * `m` must be at least `8*p` (RFC 9106).
  *
  * **Blocking:** the sync variant runs on the calling thread. Prefer {@link argon2id}
  * on the main thread and in servers.

@@ -5,6 +5,9 @@ import {
   PREFIXED_KEY_LENGTH,
 } from "../constants";
 import type { Signature, SignResult } from "./types";
+import { derDecodeEcdsaSignature } from "../internal/der";
+
+export { EncloomError, isEncloomError } from "../internal/errors";
 import {
   bufferToHex,
   concatBuffers,
@@ -79,44 +82,54 @@ export function importRecoveryParam(v: Uint8Array): number {
 }
 
 /**
- * Splits compact signature bytes into r, s, and v components.
- * @param sig Signature bytes.
+ * Splits a 65-byte recovered signature (`v‖r‖s`, Noble / `@noble/curves`) into r, s, and v.
+ * Ethereum `r‖s‖v` must be converted first. `v` is the recovery id (0–3), not Ethereum `27`/`28`.
+ * @param sig Recovered signature bytes.
  * @returns Signature object with r, s, and v.
  */
 export function splitSignature(sig: Uint8Array): Signature {
   return {
-    r: sig.slice(0, 32),
-    s: sig.slice(32, 64),
-    v: sig.slice(64, 65),
+    v: sig.slice(0, 1),
+    r: sig.slice(1, 33),
+    s: sig.slice(33, 65),
   };
 }
 
 /**
- * Joins r, s, and v signature components into byte array.
+ * Joins r, s, and v into a 65-byte recovered signature (`v‖r‖s`).
  * @param sig Signature object.
  * @returns Signature bytes.
  */
 export function joinSignature(sig: Signature): Uint8Array {
-  return concatBuffers(sig.r, sig.s, sig.v);
+  return concatBuffers(sig.v, sig.r, sig.s);
 }
 
 /**
- * Checks whether signature bytes look like DER format.
+ * Checks whether signature bytes are a canonical secp256k1 DER signature
+ * (SEC1 / X9.62 / BIP-66). 64-byte compact signatures are never treated as DER.
  * @param sig Signature bytes.
- * @returns True when signature appears DER-encoded.
+ * @returns True when the strict DER decoder accepts `sig`.
  */
 export function isValidDERSignature(sig: Uint8Array): boolean {
-  return sig.length > 65 && sig[0] === 0x30;
+  if (!(sig instanceof Uint8Array) || sig.length === 64 || sig.length === 65) {
+    return false;
+  }
+  try {
+    derDecodeEcdsaSignature(sig);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**
- * Converts recovered signature bytes into signature and recovery id.
+ * Splits a recovered signature (`v‖r‖s`) into compact `r‖s` and the recovery id.
  * @param sig Recovered signature bytes.
- * @returns Signature bytes and recovery id.
+ * @returns Compact signature bytes and recovery id (0–3).
  */
 export function sanitizeRSVSignature(sig: Uint8Array): SignResult {
   return {
-    signature: sig.slice(0, 64),
-    recovery: importRecoveryParam(sig.slice(64, 65)),
+    signature: sig.slice(1, 65),
+    recovery: sig[0],
   };
 }

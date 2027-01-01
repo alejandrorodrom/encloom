@@ -505,8 +505,7 @@
     "dist",
     "README.md",
     "CHANGELOG.md",
-    "LICENSE",
-    "tests/vectors"
+    "LICENSE"
   ],
   "devDependencies": {
     "@eslint/js": "^10.0.1",

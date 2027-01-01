@@ -186,6 +186,7 @@ export const ERROR_HKDF_IKM = "HKDF: IKM must be a Uint8Array";
 export const ERROR_HKDF_SALT = "HKDF: salt must be a Uint8Array";
 export const ERROR_HKDF_INFO = "HKDF: info must be a Uint8Array";
 export const ERROR_HKDF_PRK = "HKDF: PRK must be a Uint8Array";
+export const ERROR_HKDF_PRK_LENGTH = "HKDF: PRK must be at least HashLen octets";
 export const ERROR_HKDF_LENGTH =
   "HKDF: length must be an integer from 1 to 255 * HashLen";
 

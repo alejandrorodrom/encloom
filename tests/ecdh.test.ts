@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { ERROR_BAD_PUBLIC_KEY } from "../src/constants.js";
 import { derive } from "../src/ecdh.js";
+import { EncloomError } from "../src/internal/errors.js";
 import { generateKeyPair, getPublicCompressed } from "../src/ecdsa.js";
 
 function u8(hex: string): Uint8Array {
@@ -44,5 +46,20 @@ describe("ecdh", () => {
         "9776ea5e7e7aed76283257345172d774c25e010eff0496ffb919cbd5ef83b0c8",
       );
     });
+  });
+
+  it("maps an off-curve peer public key to EncloomError ERR_BAD_PUBLIC_KEY", () => {
+    const { privateKey } = generateKeyPair();
+    const offCurve = new Uint8Array(33);
+    offCurve[0] = 0x02;
+    offCurve.fill(0xff, 1);
+    try {
+      derive(privateKey, offCurve);
+      expect.unreachable();
+    } catch (err) {
+      expect(err).toBeInstanceOf(EncloomError);
+      expect((err as EncloomError).message).toBe(ERROR_BAD_PUBLIC_KEY);
+      expect((err as EncloomError).code).toBe("ERR_BAD_PUBLIC_KEY");
+    }
   });
 });

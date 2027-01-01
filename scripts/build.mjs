@@ -78,10 +78,15 @@ function rewriteRelativeModuleSpecifiersInDts(content) {
  * sibling re-exports (`./encoding.js`) must point into `dist/helpers/`.
  */
 function retargetHelpersIndexSpecifiers(content) {
-  return content.replace(
-    /(\bfrom\s+["'])\.\/([^"'./][^"']*)(["'])/g,
-    (_m, pre, spec, post) => `${pre}./helpers/${spec}${post}`,
-  );
+  return content
+    .replace(
+      /(\bfrom\s+["'])\.\/([^"'./][^"']*)(["'])/g,
+      (_m, pre, spec, post) => `${pre}./helpers/${spec}${post}`,
+    )
+    .replace(
+      /(\bfrom\s+["'])\.\.\/internal\//g,
+      (_m, pre) => `${pre}./internal/`,
+    );
 }
 
 async function bundleAll() {

@@ -19,6 +19,7 @@ import { attachSecrets } from "./internal/secrets";
 import { fail } from "./internal/errors";
 
 export type { Ed25519KeyPair, KeyPair } from "./helpers/types";
+export { EncloomError, isEncloomError } from "./internal/errors";
 
 function assertPrivateKey(privateKey: Uint8Array): void {
   if (!isBytesOfLength(privateKey, ED25519_PRIVATE_KEY_LENGTH)) {

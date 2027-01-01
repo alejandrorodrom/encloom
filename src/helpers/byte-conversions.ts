@@ -7,6 +7,8 @@ import {
 } from "./encoding";
 import { fail } from "../internal/errors";
 
+export { EncloomError, isEncloomError } from "../internal/errors";
+
 const TYPE_BUFFER = "buffer";
 const TYPE_ARRAY = "array";
 const TYPE_TYPED_ARRAY = "typed-array";

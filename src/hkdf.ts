@@ -6,12 +6,15 @@ import {
   ERROR_HKDF_INFO,
   ERROR_HKDF_LENGTH,
   ERROR_HKDF_PRK,
+  ERROR_HKDF_PRK_LENGTH,
   ERROR_HKDF_SALT,
   HKDF_DIGEST_SHA256,
   HKDF_DIGEST_SHA384,
   HKDF_DIGEST_SHA512,
 } from "./constants";
 import { assert } from "./internal/assert";
+
+export { EncloomError, isEncloomError } from "./internal/errors";
 
 export type HkdfDigest =
   | typeof HKDF_DIGEST_SHA256
@@ -100,6 +103,7 @@ export function expand(
   digest?: HkdfDigest,
 ): Uint8Array {
   assertBytes(prk, ERROR_HKDF_PRK);
+  assert(prk.length >= hashLen(digest), ERROR_HKDF_PRK_LENGTH);
   assertOptionalBytes(info, ERROR_HKDF_INFO);
   assertOkmLength(length, digest);
   return nobleExpand(resolveDigest(digest), prk, info, length);

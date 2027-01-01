@@ -10,6 +10,8 @@ import {
 } from "./constants";
 import { fail } from "./internal/errors";
 
+export { EncloomError, isEncloomError } from "./internal/errors";
+
 function assertKey(key: Uint8Array): void {
   if (!(key instanceof Uint8Array) || key.length !== XCHACHA_KEY_LENGTH) {
     fail(ERROR_XCHACHA_KEY_LENGTH);

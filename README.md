@@ -34,7 +34,7 @@ Release notes and **breaking changes** are kept in [**CHANGELOG.md**](https://gi
 
 **AES-GCM nonces other than 12 bytes.** 2.5 accepted any nonce of 8 bytes or more on `aesGcmEncrypt*` / `aesGcmDecrypt*`, and the JSON envelopes accepted 8–128 bytes. 3.0 throws `ERROR_AES_GCM_NONCE_LENGTH` unless the nonce is exactly 12 bytes. Open those ciphertexts with encloom 2.5.0, then re-encrypt with a 12-byte nonce.
 
-**ECDSA DER and low-S.** 3.0 `verify` rejects BER / non-canonical DER that 2.5 accepted: leftover bytes, non-minimal lengths, negative INTEGERs and redundant leading zeros. Compact 64-byte and recovered 65-byte signatures are unchanged except for the low-S default. Convert stored compact signatures to canonical DER with `signatureExport` if you need DER. BER signatures that only 2.5 accepted must be verified with 2.5.0 or replaced. High-S compact or recovered signatures can still be verified with `{ lowS: false }`.
+**ECDSA DER, recovered layout and low-S.** 3.0 `verify` rejects BER / non-canonical DER that 2.5 accepted: leftover bytes, non-minimal lengths, negative INTEGERs and redundant leading zeros. Compact 64-byte signatures are unchanged except for the low-S default. Recovered 65-byte signatures use Noble / `@noble/curves` layout **`v‖r‖s`** (`sign(..., true)`, `verify`, `recover`, `signatureExport`, `splitSignature`, `sanitizeRSVSignature`). Ethereum **`r‖s‖v`** must be converted first (`v` 27/28 → recovery id 0/1, then `v‖r‖s`). Convert stored compact signatures to canonical DER with `signatureExport` if you need DER. BER signatures that only 2.5 accepted must be verified with 2.5.0 or replaced. High-S compact or recovered signatures can still be verified or recovered with `{ lowS: false }`.
 
 <h2 id="sec-description">Overview</h2>
 
@@ -96,11 +96,11 @@ Symbols exported per import path (types compile-time only). First column → [Mo
 
 | Import path | Exports |
 |-------------|---------|
-| [`encloom`](#sec-imports) | Full public API (aggregate of subpaths), except `ml-kem`, `hybrid-kem`, `hpke`, `ml-dsa`, `ecies-p384`, `ed25519`, `x25519`, `aes`, `ecies` and RIPEMD-160 (subpath only). |
+| [`encloom`](#sec-imports) | Full public API (aggregate of subpaths), except `ml-kem`, `hybrid-kem`, `hpke`, `ml-dsa`, `ecies-p384`, `ed25519`, `x25519`, `aes`, `ecies` and RIPEMD-160 (subpath only). Includes `EncloomError` and `isEncloomError`. |
 | [`encloom/random`](#mod-encloom-random) | `randomBytes` |
 | [`encloom/sha2`](#mod-encloom-sha2) | `sha256`, `sha256Sync`, `sha256Utf8Hex`, `sha256Utf8HexSync`, `sha512`, `sha512Sync`, `ripemd160`, `ripemd160Sync` |
 | [`encloom/sha3`](#mod-encloom-sha3) | `sha3`, `keccak256` |
-| [`encloom/hmac`](#mod-encloom-hmac) | `hmacSha256Sign`, `hmacSha256SignSync`, `hmacSha256Verify`, `hmacSha256VerifySync`, `hmacSha512Sign`, `hmacSha512SignSync`, `hmacSha512Verify`, `hmacSha512VerifySync`, `hmacSha256SignUtf8KeyBase64`, `hmacSha256SignUtf8KeyBase64Sync`, `hmacSha256SignJsonUtf8KeyBase64`, `hmacSha256SignJsonUtf8KeyBase64Sync` |
+| [`encloom/hmac`](#mod-encloom-hmac) | `hmacSha256Sign`, `hmacSha256SignSync`, `hmacSha256Verify`, `hmacSha256VerifySync`, `hmacSha512Sign`, `hmacSha512SignSync`, `hmacSha512Verify`, `hmacSha512VerifySync`, `hmacSha256SignUtf8KeyBase64`, `hmacSha256SignUtf8KeyBase64Sync`, `hmacSha256VerifyUtf8KeyBase64`, `hmacSha256VerifyUtf8KeyBase64Sync`, `hmacSha256SignJsonUtf8KeyBase64`, `hmacSha256SignJsonUtf8KeyBase64Sync` |
 | [`encloom/hkdf`](#mod-encloom-hkdf) | `extract`, `expand`, `hkdf`; types `HkdfDigest`, `HkdfOptions` |
 | [`encloom/aes`](#mod-encloom-aes) | `aesCbcEncrypt`, `aesCbcDecrypt`, `aesCbcEncryptSync`, `aesCbcDecryptSync` (legacy; subpath only) |
 | [`encloom/aes-gcm`](#mod-encloom-aes-gcm) | `aesGcmEncrypt`, `aesGcmEncryptSync`, `aesGcmDecrypt`, `aesGcmDecryptSync` |
@@ -196,7 +196,19 @@ Allowed paths match the “Import path” column in [Quick reference](#sec-refer
 
 **`encloom/testing`.** Deterministic encrypt / encapsulate helpers and the ECDSA DER codec used by this repository's tests. Import as `encloom/testing`. Production `encrypt` / `encapsulate` do not accept those overrides.
 
-Library errors are `EncloomError` instances with a stable `code` (`ERR_AES_GCM_DECRYPT`, `ERR_HYBRID_KEM_DECRYPT`, …). Branch on `code`, not on `message`. Decrypt / open failures keep one generic code.
+Library errors are `EncloomError` instances with a stable `code` (`ERR_AES_GCM_DECRYPT`, `ERR_HYBRID_KEM_DECRYPT`, …). Catch with `isEncloomError(err)` and branch on `err.code`, not on `message`. `instanceof EncloomError` fails across independently bundled subpaths (`encloom` vs `encloom/aes-gcm`). Decrypt / open failures keep one generic code.
+
+```ts
+import { isEncloomError } from "encloom";
+
+try {
+  // …
+} catch (err) {
+  if (isEncloomError(err) && err.code === "ERR_AES_GCM_DECRYPT") {
+    // authentication failure
+  }
+}
+```
 
 Maintainer-only (not part of the published package API): see **`package.json`** for local scripts; `scripts/build.mjs` is the bundler for `dist/` and is not part of the published install.
 
@@ -277,7 +289,8 @@ const h = keccak256(new Uint8Array([1, 2, 3]));
 | `hmacSha512Sign` / `…Sync` | `key`, `msg` | `Uint8Array` |
 | `hmacSha512Verify` / `…Sync` | `key`, `msg`, `sig` | `boolean` |
 | `hmacSha256SignUtf8KeyBase64` / `…Sync` | `keyUtf8: string`, `msg: Uint8Array` | Base64 MAC |
-| `hmacSha256SignJsonUtf8KeyBase64` / `…Sync` | `keyUtf8: string`, `data: unknown` | Base64 MAC over `JSON.stringify(data)` |
+| `hmacSha256VerifyUtf8KeyBase64` / `…Sync` | `keyUtf8: string`, `msg: Uint8Array`, `tagBase64: string` | `boolean` (invalid Base64 or wrong length → `false`) |
+| `hmacSha256SignJsonUtf8KeyBase64` / `…Sync` | `keyUtf8: string`, `data: unknown` | Base64 MAC over `JSON.stringify(data)` (`undefined` is rejected; not RFC 8785 / JCS) |
 
 **Example**
 
@@ -307,20 +320,22 @@ import { utf8ToBuffer } from "encloom/helpers/encoding";
 const tag = await hmacSha256SignUtf8KeyBase64("secret", utf8ToBuffer("payload"));
 ```
 
-**Example (verify JSON MAC: recompute bytes + `hmacSha256VerifySync`)**
+The JSON helper is **not** JSON Canonicalization Scheme (RFC 8785): object key order follows `JSON.stringify`. `undefined` is rejected.
+
+**Example (verify JSON MAC)**
 
 ```ts
 import {
   hmacSha256SignJsonUtf8KeyBase64Sync,
-  hmacSha256VerifySync,
+  hmacSha256VerifyUtf8KeyBase64Sync,
 } from "encloom/hmac";
-import { utf8ToBuffer, base64ToBuffer } from "encloom/helpers/encoding";
+import { utf8ToBuffer } from "encloom/helpers/encoding";
 
 const secret = "api-shared-secret";
 const body = { action: "ping", id: 1 };
 const macB64 = hmacSha256SignJsonUtf8KeyBase64Sync(secret, body);
 const msg = utf8ToBuffer(JSON.stringify(body));
-const ok = hmacSha256VerifySync(utf8ToBuffer(secret), msg, base64ToBuffer(macB64));
+const ok = hmacSha256VerifyUtf8KeyBase64Sync(secret, msg, macB64);
 ```
 
 <h3 id="mod-encloom-hkdf"><code>encloom/hkdf</code></h3>
@@ -505,11 +520,11 @@ These APIs remain for existing wires. They are not re-exported from the package 
 | `generatePrivate` | Random private key (32 octets). |
 | `generateKeyPair` | `{ privateKey, publicKey }` (uncompressed public key). `privateKey` is [non-enumerable](#sec-pq-key-pairs). |
 | `getPublic` / `getPublicCompressed` | Public key derived from private key. |
-| `compress` / `decompress` | SEC1 format conversion. |
+| `compress` / `decompress` | SEC1 format conversion. Accepts 33-, 65- and 64-byte (`X‖Y`) encodings; the point must be on secp256k1. |
 | `sign` | Sign digest; optional third argument `rsvSig` (default `false`: 64 octets; `true`: 65 octets); optional `{ lowS }` (default `true` emits canonical low-S, BIP-62 / EIP-2). Pass `{ lowS: false }` to allow high-S. |
 | `verify` | Valid signature: `void`; invalid: throws. DER signatures must be canonical (no BER / leftover bytes). Optional `{ lowS }` (default `true` rejects high-S). Pass `{ lowS: false }` to accept both `s` and `n - s`. |
-| `recover` | Recover public key from 65-octet signature and digest. |
-| `signatureExport` | Convert compact or recovered signature to canonical DER. Non-canonical DER is rejected. |
+| `recover` | Recover public key from a 65-octet `v‖r‖s` signature and digest. Optional `{ lowS }` (default `true` rejects high-S). Pass `{ lowS: false }` to accept the high-S twin. |
+| `signatureExport` | Convert compact, recovered `v‖r‖s`, or canonical DER to canonical DER. 64-byte input is always compact. Non-canonical DER is rejected. |
 
 **Example**
 
@@ -925,7 +940,7 @@ worker.postMessage({ publicKey, secretKey }); // explicit: both fields arrive
 
 `ml-kem.generateKeyPair` and `hybrid-kem.generateKeyPair` omit `seed` / `mlKemSeed` by default. Pass `{ includeSeed: true }` when a Go `crypto/mlkem` or Node backend must import the 64-byte seed. The field is hidden from JSON / inspect, but readable by name.
 
-**Test vectors.** [`tests/vectors/hybrid-kem-v1.json`](https://github.com/alejandrorodrom/encloom/blob/main/tests/vectors/hybrid-kem-v1.json) (inputs, intermediates `ssKem` / `ssEcdh` / `salt` / `key`, and outputs; the intermediates are cross-checked against `node:crypto` and the Go standard library), [`tests/vectors/hpke-mlkem1024-p384.json`](https://github.com/alejandrorodrom/encloom/blob/main/tests/vectors/hpke-mlkem1024-p384.json) (copied from `draft-ietf-hpke-pq-05`, Appendix A.6), [`tests/vectors/ecies-p384-v1.json`](https://github.com/alejandrorodrom/encloom/blob/main/tests/vectors/ecies-p384-v1.json) (classical P-384 ECIES; same `node:crypto` / Go checks) and [`tests/vectors/ml-kem-1024-acvp.json`](https://github.com/alejandrorodrom/encloom/blob/main/tests/vectors/ml-kem-1024-acvp.json) (a subset of the official NIST ACVP FIPS 203 vectors for ML-KEM-1024: `keyGen`, `encapsulation`, `decapsulation` including implicit rejection, and key checks). The files ship in the npm package under `tests/vectors/`. Run them in your backend to confirm interoperability before shipping.
+**Test vectors.** [`tests/vectors/hybrid-kem-v1.json`](https://github.com/alejandrorodrom/encloom/blob/main/tests/vectors/hybrid-kem-v1.json) (inputs, intermediates `ssKem` / `ssEcdh` / `salt` / `key`, and outputs; the intermediates are cross-checked against `node:crypto` and the Go standard library), [`tests/vectors/hpke-mlkem1024-p384.json`](https://github.com/alejandrorodrom/encloom/blob/main/tests/vectors/hpke-mlkem1024-p384.json) (copied from `draft-ietf-hpke-pq-05`, Appendix A.6), [`tests/vectors/ecies-p384-v1.json`](https://github.com/alejandrorodrom/encloom/blob/main/tests/vectors/ecies-p384-v1.json) (classical P-384 ECIES; same `node:crypto` / Go checks) and [`tests/vectors/ml-kem-1024-acvp.json`](https://github.com/alejandrorodrom/encloom/blob/main/tests/vectors/ml-kem-1024-acvp.json) (a subset of the official NIST ACVP FIPS 203 vectors for ML-KEM-1024: `keyGen`, `encapsulation`, `decapsulation` including implicit rejection, and key checks). The files live in the git repository under `tests/vectors/` (they are not part of the npm tarball). Run them in your backend to confirm interoperability before shipping.
 
 **Independent implementation (Go).** [`tests/interop/go`](https://github.com/alejandrorodrom/encloom/blob/main/tests/interop/go/main.go) re-implements `hybrid-kem` and `ecies-p384` and opens `hpke` with **only the Go standard library** (`crypto/mlkem`, `crypto/ecdh`, `crypto/hkdf`, `crypto/hpke`, Go ≥ 1.26). CI checks the vectors with it and runs a live round trip in both directions (encloom → Go and Go → encloom) through `serialize` / `deserialize`. It doubles as a reference backend.
 
@@ -1465,7 +1480,7 @@ const legacy = await pbkdf2(utf8ToBuffer("password"), {
 
 <h3 id="mod-encloom-argon2"><code>encloom/argon2</code></h3>
 
-**Description.** **Argon2id** (RFC 9106) via `@noble/hashes`. Output: `key`, `salt`, `t`, `m`, `p`. Random 16-octet salt unless overridden (caller-supplied salt must be at least **16** octets). Password must be non-empty. Defaults follow OWASP: `ARGON2_DEFAULT_M` (19456 KiB), `ARGON2_DEFAULT_T` (2), `ARGON2_DEFAULT_P` (1), 32-octet key. Costs below that floor are rejected unless `allowLegacy: true`. Re-exported from the package root.
+**Description.** **Argon2id** (RFC 9106) via `@noble/hashes`. Output: `key`, `salt`, `t`, `m`, `p`. Random 16-octet salt unless overridden (caller-supplied salt must be at least **16** octets). Password must be non-empty. Defaults follow OWASP: `ARGON2_DEFAULT_M` (19456 KiB), `ARGON2_DEFAULT_T` (2), `ARGON2_DEFAULT_P` (1), 32-octet key. The other OWASP rows (`m=47104 t=1`, `m=12288 t=3`, `m=9216 t=4`, `m=7168 t=5`, with `p≥1`) are accepted. Costs below every OWASP row are rejected unless `allowLegacy: true`. `m` must be at least `8*p`. Re-exported from the package root.
 
 | Function | Input | Output |
 |----------|-------|--------|
@@ -1600,7 +1615,7 @@ numberToBinary(256); // padded 0/1 string used inside numberToArray
 | `isValidPrivateKey` | Whether the private key is in range for secp256k1 (`1 ≤ d < n`), via `@noble/curves`. |
 | `equalConstTime` | Constant-time equality of octet sequences. |
 | `isValidKeyLength` | Validates length for random byte generation. |
-| `checkPrivateKey`, `checkPublicKey`, `checkMessage` | Strict validation; throw if checks fail. |
+| `checkPrivateKey`, `checkPublicKey`, `checkMessage` | Strict validation; throw if checks fail. `checkPublicKey` requires a point on secp256k1. |
 
 **Example**
 
@@ -1617,9 +1632,9 @@ isValidPrivateKey(secretKeyBytes);
 | `isCompressed`, `isDecompressed`, `isPrefixed` | Public key format classification. |
 | `sanitizePublicKey` | Add SEC1 prefix when applicable. |
 | `exportRecoveryParam`, `importRecoveryParam` | Map recovery index for signatures. |
-| `splitSignature`, `joinSignature` | Split and join **r**, **s**, **v** components. |
-| `isValidDERSignature` | Heuristic DER signature detection. |
-| `sanitizeRSVSignature` | Normalize 65-octet signature; returns `SignResult`. |
+| `splitSignature`, `joinSignature` | Split and join **v**, **r**, **s** of a 65-octet `v‖r‖s` signature. |
+| `isValidDERSignature` | True only when the strict DER decoder accepts the buffer. 64- and 65-byte inputs are never treated as DER. |
+| `sanitizeRSVSignature` | Split a 65-octet `v‖r‖s` signature into compact `r‖s` and recovery id `0`–`3`. |
 
 **Example**
 

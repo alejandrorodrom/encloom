@@ -8,6 +8,8 @@ import {
   hmacSha256SignUtf8KeyBase64Sync,
   hmacSha256Verify,
   hmacSha256VerifySync,
+  hmacSha256VerifyUtf8KeyBase64,
+  hmacSha256VerifyUtf8KeyBase64Sync,
   hmacSha512Sign,
   hmacSha512SignSync,
   hmacSha512Verify,
@@ -25,6 +27,16 @@ describe("hmac", () => {
     expect(hmacSha256SignJsonUtf8KeyBase64Sync(key, data)).toBe(expected);
     expect(await hmacSha256SignUtf8KeyBase64(key, msg)).toBe(expected);
     expect(await hmacSha256SignJsonUtf8KeyBase64(key, data)).toBe(expected);
+    expect(hmacSha256VerifyUtf8KeyBase64Sync(key, msg, expected)).toBe(true);
+    expect(await hmacSha256VerifyUtf8KeyBase64(key, msg, expected)).toBe(true);
+    expect(hmacSha256VerifyUtf8KeyBase64Sync(key, msg, "not-base64!!!")).toBe(false);
+    expect(hmacSha256VerifyUtf8KeyBase64Sync(key, msg, "YQ==")).toBe(false);
+  });
+
+  it("rejects undefined JSON HMAC input", () => {
+    expect(() => hmacSha256SignJsonUtf8KeyBase64Sync("k", undefined)).toThrow(
+      /must not be undefined/,
+    );
   });
 
   it("HMAC-SHA256 accepts valid tag and rejects tampered tag", () => {

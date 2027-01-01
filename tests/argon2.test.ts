@@ -69,9 +69,32 @@ describe("argon2", () => {
     expect(() =>
       argon2idSync(password, { salt, m: ARGON2_DEFAULT_M - 1, allowLegacy: false }),
     ).toThrow(/OWASP/);
+    expect(() =>
+      argon2idSync(password, { salt, t: 3, m: 32, p: 4 }),
+    ).toThrow(/OWASP/);
     expect(() => argon2idSync(new Uint8Array(0), { salt })).toThrow(
       /password must not be empty/,
     );
+    expect(() =>
+      argon2idSync(password, { salt, t: 3, m: 16, p: 4, allowLegacy: true }),
+    ).toThrow(/8\*p/);
+  });
+
+  it("accepts the five OWASP Argon2id rows without allowLegacy", () => {
+    for (const [m, t, p] of [
+      [47_104, 1, 1],
+      [19_456, 2, 1],
+      [12_288, 3, 1],
+      [9_216, 4, 1],
+      [7_168, 5, 1],
+    ] as const) {
+      const out = argon2idSync(password, { salt, m, t, p, keyLength: 32 });
+      const expected = nobleArgon2id(password, salt, { t, m, p, dkLen: 32 });
+      expect(out.key).toEqual(expected);
+      expect(out.m).toBe(m);
+      expect(out.t).toBe(t);
+      expect(out.p).toBe(p);
+    }
   });
 
   it("uses OWASP defaults when costs are omitted", () => {

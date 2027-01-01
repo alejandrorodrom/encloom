@@ -12,6 +12,8 @@ import { assert } from "./internal/assert";
 import { wipe } from "./internal/bytes";
 import { randomBytes } from "./random";
 
+export { EncloomError, isEncloomError } from "./internal/errors";
+
 export type { ScryptOptions, ScryptResult } from "./helpers/types";
 
 interface ResolvedScrypt {
@@ -38,17 +40,21 @@ function meetsOwaspScryptFloor(N: number, r: number, p: number): boolean {
   return false;
 }
 
+const SCRYPT_MAX_N = 1_048_576;
+const SCRYPT_MAX_R = 32;
+const SCRYPT_MAX_P = 16;
+
 function resolveScryptParams(
   password: Uint8Array,
   options?: ScryptOptions,
 ): ResolvedScrypt {
-  const passwordBytes = Uint8Array.from(password);
-  assert(passwordBytes.length > 0, "scrypt: password must not be empty");
+  assert(password instanceof Uint8Array, "scrypt: password must not be empty");
+  assert(password.length > 0, "scrypt: password must not be empty");
 
   const salt = options?.salt ?? randomBytes(LENGTH_16);
-  const saltBytes = Uint8Array.from(salt);
+  assert(salt instanceof Uint8Array, `scrypt: salt must be at least ${LENGTH_16} bytes`);
   assert(
-    saltBytes.length >= LENGTH_16,
+    salt.length >= LENGTH_16,
     `scrypt: salt must be at least ${LENGTH_16} bytes`,
   );
 
@@ -56,8 +62,11 @@ function resolveScryptParams(
   const r = options?.r ?? SCRYPT_DEFAULT_R;
   const p = options?.p ?? SCRYPT_DEFAULT_P;
   assert(isPowerOfTwo(N), "scrypt: N must be a power of two >= 2");
+  assert(N <= SCRYPT_MAX_N, `scrypt: N must be a power of two <= ${String(SCRYPT_MAX_N)}`);
   assert(Number.isInteger(r) && r >= 1, "scrypt: r must be an integer >= 1");
+  assert(r <= SCRYPT_MAX_R, `scrypt: r must be an integer <= ${String(SCRYPT_MAX_R)}`);
   assert(Number.isInteger(p) && p >= 1, "scrypt: p must be an integer >= 1");
+  assert(p <= SCRYPT_MAX_P, `scrypt: p must be an integer <= ${String(SCRYPT_MAX_P)}`);
   if (options?.allowLegacy !== true) {
     assert(
       meetsOwaspScryptFloor(N, r, p),
@@ -73,6 +82,8 @@ function resolveScryptParams(
     `scrypt: keyLength must be an integer from ${LENGTH_16} to ${MAX_KEY_LENGTH}`,
   );
 
+  const passwordBytes = Uint8Array.from(password);
+  const saltBytes = Uint8Array.from(salt);
   return { passwordBytes, saltBytes, N, r, p, keyLength };
 }
 

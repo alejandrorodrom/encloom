@@ -29,6 +29,8 @@ export type {
 } from "./helpers/types";
 import { fail } from "./internal/errors";
 
+export { EncloomError, isEncloomError } from "./internal/errors";
+
 /**
  * Generates an ML-KEM-1024 key pair (NIST FIPS 203).
  *

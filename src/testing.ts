@@ -2,8 +2,9 @@
  * Test-only helpers: deterministic encrypt / encapsulate overrides and the
  * ECDSA DER codec. Not a production API. Import as `encloom/testing`.
  *
- * Production `encrypt` / `encapsulate` reject these overrides; they exist so
- * known-answer tests can fix IVs, ephemeral keys and encapsulation randomness.
+ * Production `encrypt` / `encapsulate` do not accept these overrides (extra
+ * arguments are ignored); they exist so known-answer tests can fix IVs,
+ * ephemeral keys and encapsulation randomness.
  */
 
 export {
@@ -38,3 +39,5 @@ export {
   encodeDerDefiniteLength,
   encodeInteger,
 } from "./internal/der";
+
+export { EncloomError, isEncloomError } from "./internal/errors";

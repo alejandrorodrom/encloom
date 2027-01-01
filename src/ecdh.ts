@@ -1,7 +1,11 @@
 import { secp256k1 } from "@noble/curves/secp256k1.js";
+import { ERROR_BAD_PUBLIC_KEY } from "./constants";
 import { checkPrivateKey, checkPublicKey } from "./helpers/validators";
 import { decompress } from "./ecdsa";
 import { wipe } from "./internal/bytes";
+import { fail } from "./internal/errors";
+
+export { EncloomError, isEncloomError } from "./internal/errors";
 
 /**
  * Derives a shared secret using ECDH over secp256k1.
@@ -16,7 +20,12 @@ export function derive(
   checkPrivateKey(privateKeyA);
   checkPublicKey(publicKeyB);
   const pub = decompress(publicKeyB);
-  const point = secp256k1.getSharedSecret(privateKeyA, pub, false);
+  let point: Uint8Array;
+  try {
+    point = secp256k1.getSharedSecret(privateKeyA, pub, false);
+  } catch {
+    fail(ERROR_BAD_PUBLIC_KEY);
+  }
   try {
     return point.slice(1, 33);
   } finally {

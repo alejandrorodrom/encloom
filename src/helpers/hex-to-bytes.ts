@@ -1,4 +1,7 @@
 import { fail } from "../internal/errors";
+
+export { EncloomError, isEncloomError } from "../internal/errors";
+
 /**
  * Hex string → byte values `0..255`. Odd length implies a leading `0` nibble (unlike {@link hexToBuffer}).
  *

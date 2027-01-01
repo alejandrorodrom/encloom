@@ -110,6 +110,20 @@ describe("validators", () => {
       }).not.toThrow();
     });
 
+    it("checkPublicKey rejects off-curve encodings with valid length and prefix", () => {
+      const compressedOff = new Uint8Array(33);
+      compressedOff[0] = 0x02;
+      compressedOff.fill(0xff, 1);
+      expect(() => {
+        checkPublicKey(compressedOff);
+      }).toThrow("Bad public key");
+      const uncompressedZero = new Uint8Array(65);
+      uncompressedZero[0] = 0x04;
+      expect(() => {
+        checkPublicKey(uncompressedZero);
+      }).toThrow("Bad public key");
+    });
+
     it("checkMessage(non-empty)", () => {
       expect(() => {
         checkMessage(u8("6d"));

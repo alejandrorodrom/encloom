@@ -13,6 +13,7 @@ import { assert } from "../internal/assert";
 
 export { assert } from "../internal/assert";
 export { isValidKeyLength } from "../internal/bytes";
+export { EncloomError, isEncloomError } from "../internal/errors";
 
 /**
  * Checks whether input is a 32-byte scalar.
@@ -83,9 +84,11 @@ export function checkPrivateKey(privateKey: Uint8Array): void {
 
 /**
  * Validates a public key and throws when invalid.
+ * Requires SEC1 compressed (33) or uncompressed (65) encoding and a point on secp256k1.
  * @param publicKey Public key bytes.
  */
 export function checkPublicKey(publicKey: Uint8Array): void {
+  assert(publicKey instanceof Uint8Array, ERROR_BAD_PUBLIC_KEY);
   assert(
     publicKey.length === PREFIXED_DECOMPRESSED_LENGTH ||
       publicKey.length === PREFIXED_KEY_LENGTH,
@@ -96,6 +99,11 @@ export function checkPublicKey(publicKey: Uint8Array): void {
   }
   if (publicKey.length === PREFIXED_KEY_LENGTH) {
     assert(publicKey[0] === 2 || publicKey[0] === 3, ERROR_BAD_PUBLIC_KEY);
+  }
+  try {
+    secp256k1.Point.fromBytes(publicKey);
+  } catch {
+    assert(false, ERROR_BAD_PUBLIC_KEY);
   }
 }
 

@@ -5,6 +5,8 @@ import {
   aesCbcEncryptSync as aesCbcEncryptSyncImpl,
 } from "./internal/aes-cbc";
 
+export { EncloomError, isEncloomError } from "./internal/errors";
+
 /**
  * Encrypts data using AES-256-CBC.
  * Does not authenticate ciphertexts; prefer AES-GCM or encrypt-then-MAC.

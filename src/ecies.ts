@@ -27,6 +27,8 @@ import {
   PREFIXED_KEY_LENGTH,
 } from "./constants";
 
+export { EncloomError, isEncloomError } from "./internal/errors";
+
 /**
  * Encrypts a message with ECIES.
  * Legacy secp256k1 wire: prefer `encloom/ecies-p384`, `encloom/hybrid-kem` or

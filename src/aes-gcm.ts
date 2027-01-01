@@ -9,7 +9,12 @@ import {
 } from "./constants";
 import { fail } from "./internal/errors";
 
+export { EncloomError, isEncloomError } from "./internal/errors";
+
 function assertAesGcmKey(key: Uint8Array): void {
+  if (!(key instanceof Uint8Array)) {
+    fail(ERROR_AES_GCM_KEY_LENGTH);
+  }
   const len = key.length;
   if (len !== 16 && len !== 24 && len !== 32) {
     fail(ERROR_AES_GCM_KEY_LENGTH);
@@ -17,14 +22,26 @@ function assertAesGcmKey(key: Uint8Array): void {
 }
 
 function assertAesGcmNonce(nonce: Uint8Array): void {
-  if (nonce.length !== AES_GCM_NONCE_LENGTH) {
+  if (!(nonce instanceof Uint8Array) || nonce.length !== AES_GCM_NONCE_LENGTH) {
     fail(ERROR_AES_GCM_NONCE_LENGTH);
   }
 }
 
 function assertAesGcmCiphertext(ct: Uint8Array): void {
-  if (ct.length < AES_GCM_TAG_LENGTH) {
+  if (!(ct instanceof Uint8Array) || ct.length < AES_GCM_TAG_LENGTH) {
     fail(ERROR_AES_GCM_CIPHERTEXT_LENGTH);
+  }
+}
+
+function assertAesGcmPlaintext(plaintext: Uint8Array): void {
+  if (!(plaintext instanceof Uint8Array)) {
+    fail("AES-GCM: plaintext must be a Uint8Array");
+  }
+}
+
+function assertAesGcmAad(aad: Uint8Array | undefined): void {
+  if (aad !== undefined && !(aad instanceof Uint8Array)) {
+    fail("AES-GCM: AAD must be a Uint8Array");
   }
 }
 
@@ -66,6 +83,8 @@ export function aesGcmEncryptSync(
 ): Uint8Array {
   assertAesGcmKey(key);
   assertAesGcmNonce(nonce);
+  assertAesGcmPlaintext(plaintext);
+  assertAesGcmAad(aad);
   return gcm(key, nonce, aad).encrypt(plaintext);
 }
 
@@ -108,6 +127,7 @@ export function aesGcmDecryptSync(
   assertAesGcmKey(key);
   assertAesGcmNonce(nonce);
   assertAesGcmCiphertext(ciphertext);
+  assertAesGcmAad(aad);
   try {
     return gcm(key, nonce, aad).decrypt(ciphertext);
   } catch {

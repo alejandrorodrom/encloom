@@ -11,12 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **`encloom/ed25519`:** Ed25519 (RFC 8032) `generatePrivate`, `generateKeyPair`, `getPublic`, `sign`, `verify`. `sign` / `verify` take the raw message (empty allowed). Verification follows RFC 8032 / FIPS 186-5 (`zip215: false`). Subpath only (not re-exported from the package root).
 - **`encloom/x25519`:** X25519 (RFC 7748) `generatePrivate`, `generateKeyPair`, `getPublic`, `derive`. Low-order peer public keys are rejected. Subpath only.
-- **`encloom/argon2`:** Argon2id (RFC 9106) `argon2id` / `argon2idSync`. Defaults: 16-byte salt, OWASP `m=19456`, `t=2`, `p=1`, 32-octet key. Costs below that floor are rejected unless `allowLegacy: true`. Re-exported from the package root.
+- **`encloom/argon2`:** Argon2id (RFC 9106) `argon2id` / `argon2idSync`. Defaults: 16-byte salt, OWASP `m=19456`, `t=2`, `p=1`, 32-octet key. The five OWASP rows are accepted; costs below every row are rejected unless `allowLegacy: true`. `m` must be at least `8*p`. Re-exported from the package root.
 - **`encloom/scrypt`:** scrypt (RFC 7914) `scrypt` / `scryptSync`. Defaults: 16-byte salt, OWASP `N=2^17`, `r=8`, `p=1`, 32-octet key. Other OWASP rows that trade memory for parallelism are accepted. Same `allowLegacy` policy. Re-exported from the package root.
 - **`encloom/ml-dsa`:** ML-DSA-44 / 65 / 87 (FIPS 204). `generateKeyPair`, `getPublic`, `sign`, `verify`. Optional 32-byte seed; optional `context` (≤ 255 bytes). `secretKey` is sealed. Subpath only.
 - **`encloom/hpke` `serializeV2` / `deserializeV2`:** optional storage wire `0x02 ‖ kem ‖ kdf ‖ aead ‖ enc ‖ ciphertext`. `serialize` / `deserialize` stay on Go `enc ‖ ciphertext`.
 - **`encloom/ecies-p384` and `encloom/hybrid-kem` `serializeV2` / `deserializeV2`:** storage wires with a distinct version and suite id (`0x03` / `0x0001` and `0x04` / `0x0002`). Default `serialize` stays on the 2.5 `0x01` layout.
-- **`EncloomError`:** library errors carry a stable `code` (`ERR_AES_GCM_DECRYPT`, `ERR_HPKE_DECRYPT`, …). Messages are unchanged. Decrypt / open failures keep one generic code.
+- **`EncloomError`:** library errors carry a stable `code` (`ERR_AES_GCM_DECRYPT`, `ERR_HPKE_DECRYPT`, …). Messages are unchanged. Decrypt / open failures keep one generic code. **`isEncloomError`** identifies those errors across independently bundled subpaths (`instanceof` does not). The class and the guard are re-exported from the package root and from each public subpath that throws library errors.
+- **HMAC Base64 verify:** `hmacSha256VerifyUtf8KeyBase64` / `Sync` decode the tag and compare in constant time. Invalid Base64 or a wrong length returns `false`.
 - **Branded key types:** `Secp256k1PrivateKey`, `MlKemPublicKey`, `HpkeSecretKey`, and the other key brands. Parameters still accept `Uint8Array`.
 - **`encloom/testing`:** test-only deterministic `encrypt` / `encapsulate` overrides and the ECDSA DER codec. Not a production API.
 
@@ -25,6 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Package root no longer re-exports `encloom/aes`, `encloom/ecies`, or `ripemd160` / `ripemd160Sync`. Those APIs remain available on their subpaths.
 - Removed `aes128StringKeyMaterial` and the AES-128 / AES-256 JSON envelope helpers (`encryptObjectAes128GcmJsonHex`, `decryptObjectAes128GcmJsonHex`, `encryptJsonAes256Gcm*`, `decryptJsonAes256Gcm*`).
 - ECDSA `sign` / `verify` default `lowS` to `true`. Pass `{ lowS: false }` for the 2.x behaviour.
+- Recovered 65-byte ECDSA signatures use Noble layout **`v‖r‖s`**. `sign(..., true)`, `verify`, `recover`, `signatureExport`, `splitSignature`, `joinSignature` and `sanitizeRSVSignature` all use that layout. Ethereum **`r‖s‖v`** is no longer accepted as-is: convert to `v‖r‖s` first. `sanitizeRSVSignature` returns recovery id `0`–`3`, not Ethereum `27`/`28`.
+- ECDSA `recover` defaults `lowS` to `true` and rejects high-S. Pass `{ lowS: false }` to recover from the high-S twin.
 - AES-GCM nonce must be exactly **12** bytes.
 - `ml-kem.generateKeyPair` and `hybrid-kem.generateKeyPair` no longer return `seed` / `mlKemSeed` unless called with `{ includeSeed: true }`.
 - Public `encrypt` / `encryptSync` / `encapsulate` no longer accept test-only overrides (`iv`, ephemeral keys, `msg`, `encapsRandomness`).
@@ -34,7 +37,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **AES-GCM** decrypt maps authentication failure (wrong key, nonce, AAD or tag) to a single `ERROR_AES_GCM_DECRYPT`. Length checks for key, nonce and ciphertext stay distinct. Nonces other than 12 bytes are rejected.
 - **ECDSA DER** verification requires canonical DER (SEC1 / X9.62 / BIP-66): no leftover bytes, minimal lengths, non-negative INTEGERs without redundant zeros. The eight Wycheproof BER encodings previously accepted are rejected.
-- **ECDSA** `sign` / `verify` emit and require canonical low-S by default (BIP-62 / BIP-146 / EIP-2).
+- **ECDSA** `sign` / `verify` / `recover` emit and require canonical low-S by default (BIP-62 / BIP-146 / EIP-2).
+- **secp256k1 public keys** must be points on the curve (`checkPublicKey`, `compress`, `decompress`, including 64-byte `X‖Y`). Off-curve encodings throw `ERR_BAD_PUBLIC_KEY`. `ecdh.derive` maps noble failures to the same code.
+- **ML-DSA** `sign` / `verify` forward only `{ context }` to `@noble/post-quantum`; caller `extraEntropy` is ignored so signatures stay hedged.
+- **HKDF-Expand** rejects a PRK shorter than HashLen (`ERR_HKDF_PRK_LENGTH`).
+- **AES-GCM** rejects non-`Uint8Array` nonce, key, plaintext, ciphertext and AAD.
+- **HMAC JSON** helper rejects `data === undefined`.
+- **Argon2id** accepts the five OWASP rows and requires `m >= 8*p`.
+- **KDF** password bytes are copied only after options validate; Argon2 / scrypt / PBKDF2 reject unbounded costs.
 - **`ecdsa.generateKeyPair`** seals `privateKey` the same way as the PQ / P-384 pairs: non-enumerable, read-only, `toJSON()` returns only `{ publicKey }`.
 - **`isValidPrivateKey`** uses `@noble/curves` `secp256k1.utils.isValidSecretKey` instead of `compareBuffers`.
 - **Dependencies (runtime):** bump `@noble/ciphers` **2.4.0** → **2.5.0** and `@noble/post-quantum` **0.8.1** → **0.8.2** (`~0.8.2`). Replace `@noble/secp256k1` with `@noble/curves`.
@@ -49,7 +59,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CI runs the unit suite on Node.js 20, 22 and 24.
 - `compareBuffers` remains exported as lexicographic comparison; private-key range checks do not use it.
 - Scorecard is out of scope for 3.0.
-- README migration notes cover stored AES JSON envelopes, AES-GCM nonces other than 12 bytes, and strict DER.
+- Dependabot waits 7 days before opening npm and GitHub Actions updates. `tests/vectors` is no longer published in the npm tarball.
+- README migration notes cover stored AES JSON envelopes, AES-GCM nonces other than 12 bytes, strict DER, and the recovered `v‖r‖s` layout.
 - `encloom/aes`, `encloom/ecies` and `ripemd160` / `ripemd160Sync` stay on their subpaths and are marked `@deprecated` so the IDE warns.
 - `signatureExport` re-encodes DER with the strict decoder used by `verify`; BER / non-canonical input is rejected.
 - `ripemd160` is bundled into `encloom/sha2` only; `dist/ripemd160` is no longer a separate published entry.

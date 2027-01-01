@@ -21,6 +21,8 @@ import { wipe } from "./internal/bytes";
 import { randomBytes } from "./random";
 import { fail } from "./internal/errors";
 
+export { EncloomError, isEncloomError } from "./internal/errors";
+
 export type { Pbkdf2Digest, Pbkdf2Options, Pbkdf2Result } from "./helpers/types";
 
 function getSubtleCrypto(): SubtleCrypto {
@@ -46,17 +48,19 @@ interface ResolvedPbkdf2 {
   keyLength: number;
 }
 
+const PBKDF2_MAX_ITERATIONS = 10_000_000;
+
 function resolvePbkdf2Params(
   password: Uint8Array,
   options?: Pbkdf2Options
 ): ResolvedPbkdf2 {
-  const passwordBytes = Uint8Array.from(password);
-  assert(passwordBytes.length > 0, "PBKDF2: password must not be empty");
+  assert(password instanceof Uint8Array, "PBKDF2: password must not be empty");
+  assert(password.length > 0, "PBKDF2: password must not be empty");
 
   const salt = options?.salt ?? randomBytes(LENGTH_16);
-  const saltBytes = Uint8Array.from(salt);
+  assert(salt instanceof Uint8Array, `PBKDF2: salt must be at least ${LENGTH_16} bytes`);
   assert(
-    saltBytes.length >= LENGTH_16,
+    salt.length >= LENGTH_16,
     `PBKDF2: salt must be at least ${LENGTH_16} bytes`
   );
 
@@ -80,6 +84,10 @@ function resolvePbkdf2Params(
       `PBKDF2: iterations must be an integer >= ${String(minIterations)} for ${digest} (OWASP minimum); pass allowLegacyIterations: true to re-derive with lower counts`
     );
   }
+  assert(
+    iterations <= PBKDF2_MAX_ITERATIONS,
+    `PBKDF2: iterations must be an integer <= ${String(PBKDF2_MAX_ITERATIONS)}`,
+  );
 
   const keyLength = options?.keyLength ?? KEY_LENGTH;
   assert(
@@ -89,6 +97,8 @@ function resolvePbkdf2Params(
     `PBKDF2: keyLength must be an integer from ${LENGTH_16} to ${MAX_KEY_LENGTH}`
   );
 
+  const passwordBytes = Uint8Array.from(password);
+  const saltBytes = Uint8Array.from(salt);
   return { passwordBytes, saltBytes, iterations, digest, keyLength };
 }
 

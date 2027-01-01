@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ERROR_AES_GCM_DECRYPT, ERROR_HPKE_DECRYPT } from "../src/constants.js";
-import { EncloomError } from "../src/internal/errors.js";
+import { EncloomError, isEncloomError } from "../src/internal/errors.js";
 import { aesGcmDecryptSync, aesGcmEncryptSync } from "../src/aes-gcm.js";
 import { randomBytes } from "../src/random.js";
 import {
@@ -65,5 +65,12 @@ describe("EncloomError", () => {
     const { codeForMessage } = await import("../src/internal/errors.js");
     expect(codeForMessage("not a library message")).toBe("ERR_GENERIC");
     expect(codeForMessage("scrypt: password must not be empty")).toBe("ERR_SCRYPT");
+  });
+
+  it("isEncloomError accepts branded errors and rejects plain Error", () => {
+    const err = new EncloomError("Bad MAC", "ERR_BAD_MAC");
+    expect(isEncloomError(err)).toBe(true);
+    expect(isEncloomError(new Error("Bad MAC"))).toBe(false);
+    expect(isEncloomError(null)).toBe(false);
   });
 });

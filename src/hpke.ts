@@ -36,6 +36,7 @@ import { fail } from "./internal/errors";
 import { i2osp2, readU16 } from "./internal/wire";
 
 export type { HpkeEncrypted, HpkeKeyPair } from "./helpers/types";
+export { EncloomError, isEncloomError } from "./internal/errors";
 
 const HPKE_V2_HEADER_LENGTH = 7;
 const HPKE_V2_ENC_END = HPKE_V2_HEADER_LENGTH + HPKE_ENC_LENGTH;

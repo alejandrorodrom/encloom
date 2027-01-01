@@ -3,14 +3,32 @@
  * should branch on `code`, not on `message`. Decrypt-or-open failures keep a
  * single generic code so they do not become an oracle.
  */
+const ENCLOOM_ERROR = Symbol.for("encloom.error");
+
 export class EncloomError extends Error {
   readonly code: string;
+  readonly [ENCLOOM_ERROR] = true;
 
   constructor(message: string, code: string, options?: ErrorOptions) {
     super(message, options);
     this.name = "EncloomError";
     this.code = code;
   }
+}
+
+/**
+ * Cross-bundle guard for {@link EncloomError}. `instanceof` fails between
+ * independently bundled subpaths; this checks `Symbol.for("encloom.error")`.
+ * @param err Caught value.
+ * @returns True when `err` is an encloom library error.
+ */
+export function isEncloomError(err: unknown): err is EncloomError {
+  return (
+    typeof err === "object" &&
+    err !== null &&
+    (err as { [ENCLOOM_ERROR]?: unknown })[ENCLOOM_ERROR] === true &&
+    typeof (err as { code?: unknown }).code === "string"
+  );
 }
 
 const EXACT_CODES: Readonly<Record<string, string>> = {
@@ -42,7 +60,11 @@ const EXACT_CODES: Readonly<Record<string, string>> = {
   "HKDF: salt must be a Uint8Array": "ERR_HKDF_SALT",
   "HKDF: info must be a Uint8Array": "ERR_HKDF_INFO",
   "HKDF: PRK must be a Uint8Array": "ERR_HKDF_PRK",
+  "HKDF: PRK must be at least HashLen octets": "ERR_HKDF_PRK_LENGTH",
   "HKDF: length must be an integer from 1 to 255 * HashLen": "ERR_HKDF_LENGTH",
+  "HMAC-SHA256: JSON data must not be undefined": "ERR_HMAC_JSON",
+  "AES-GCM: plaintext must be a Uint8Array": "ERR_AES_GCM_PLAINTEXT",
+  "AES-GCM: AAD must be a Uint8Array": "ERR_AES_GCM_AAD",
   "Ed25519: private key must be 32 bytes": "ERR_ED25519_PRIVATE_KEY",
   "Ed25519: public key must be 32 bytes": "ERR_ED25519_PUBLIC_KEY",
   "Ed25519: signature must be 64 bytes": "ERR_ED25519_SIGNATURE",

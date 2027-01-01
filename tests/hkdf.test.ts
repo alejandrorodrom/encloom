@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   ERROR_HKDF_DIGEST,
   ERROR_HKDF_LENGTH,
+  ERROR_HKDF_PRK_LENGTH,
   HKDF_DIGEST_SHA256,
   HKDF_DIGEST_SHA384,
   HKDF_DIGEST_SHA512,
@@ -69,5 +70,9 @@ describe("hkdf", () => {
     ).toThrow(ERROR_HKDF_DIGEST);
     expect(() => hkdf(ikm, { length: 0 })).toThrow(ERROR_HKDF_LENGTH);
     expect(() => hkdf(ikm, { length: 255 * 32 + 1 })).toThrow(ERROR_HKDF_LENGTH);
+  });
+
+  it("rejects a PRK shorter than HashLen", () => {
+    expect(() => expand(new Uint8Array(16), 16)).toThrow(ERROR_HKDF_PRK_LENGTH);
   });
 });

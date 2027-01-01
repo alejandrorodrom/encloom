@@ -39,6 +39,7 @@ import { fail } from "./internal/errors";
 import { i2osp2, readU16 } from "./internal/wire";
 
 export type { EciesP384Encrypted, EciesP384KeyPair } from "./helpers/types";
+export { EncloomError, isEncloomError } from "./internal/errors";
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object";

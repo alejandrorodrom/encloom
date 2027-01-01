@@ -104,6 +104,18 @@ describe("ml-dsa", () => {
         expect(a.secretKey).toEqual(b.secretKey);
       });
 
+      it("ignores extraEntropy so signatures stay hedged", () => {
+        const pair = set.api.generateKeyPair();
+        const msg = utf8ToBuffer("hedged");
+        const opts = { extraEntropy: false } as unknown as { context?: Uint8Array };
+        const a = set.api.sign(pair.secretKey, msg, opts);
+        const b = set.api.sign(pair.secretKey, msg, opts);
+        expect(a).not.toEqual(b);
+        expect(() => {
+          set.api.verify(pair.publicKey, msg, a, opts);
+        }).not.toThrow();
+      });
+
       it("rejects a different context and a tampered signature", () => {
         const pair = set.api.generateKeyPair();
         const msg = utf8ToBuffer("ctx");

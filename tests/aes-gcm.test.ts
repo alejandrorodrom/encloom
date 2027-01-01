@@ -64,6 +64,24 @@ describe("aes-gcm", () => {
     nonce12.fill(0xcd);
     const pt = new TextEncoder().encode("x");
 
+    it("rejects non-Uint8Array nonce, key, plaintext, ciphertext and AAD", () => {
+      expect(() =>
+        aesGcmEncryptSync("nonce" as unknown as Uint8Array, key32, pt),
+      ).toThrow(ERROR_AES_GCM_NONCE_LENGTH);
+      expect(() =>
+        aesGcmEncryptSync(nonce12, "key" as unknown as Uint8Array, pt),
+      ).toThrow(ERROR_AES_GCM_KEY_LENGTH);
+      expect(() =>
+        aesGcmEncryptSync(nonce12, key32, "plain" as unknown as Uint8Array),
+      ).toThrow(/plaintext must be a Uint8Array/);
+      expect(() =>
+        aesGcmDecryptSync(nonce12, key32, "ct" as unknown as Uint8Array),
+      ).toThrow(ERROR_AES_GCM_CIPHERTEXT_LENGTH);
+      expect(() =>
+        aesGcmEncryptSync(nonce12, key32, pt, "aad" as unknown as Uint8Array),
+      ).toThrow(/AAD must be a Uint8Array/);
+    });
+
     it("rejects invalid key length for encrypt and decrypt", () => {
       const badKey = new Uint8Array(15);
       expect(() => aesGcmEncryptSync(nonce12, badKey, pt)).toThrow(

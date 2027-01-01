@@ -44,6 +44,8 @@ import {
 import { attachSecrets } from "./internal/secrets";
 import { randomBytes } from "./random";
 import { EncloomError, fail } from "./internal/errors";
+
+export { EncloomError, isEncloomError } from "./internal/errors";
 import { i2osp2, readU16 } from "./internal/wire";
 
 export type {

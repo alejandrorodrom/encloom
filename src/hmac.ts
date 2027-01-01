@@ -1,7 +1,11 @@
 import { hmac } from "@noble/hashes/hmac.js";
 import { sha256, sha512 } from "@noble/hashes/sha2.js";
-import { bufferToBase64, utf8ToBuffer } from "./helpers/encoding";
+import { base64ToBuffer, bufferToBase64, utf8ToBuffer } from "./helpers/encoding";
 import { equalConstTime } from "./helpers/validators";
+import { wipe } from "./internal/bytes";
+import { fail } from "./internal/errors";
+
+export { EncloomError, isEncloomError } from "./internal/errors";
 
 /**
  * Computes HMAC-SHA256 signature.
@@ -132,11 +136,54 @@ export function hmacSha256SignUtf8KeyBase64Sync(
   msg: Uint8Array,
 ): string {
   const keyBytes = utf8ToBuffer(keyUtf8);
-  return bufferToBase64(hmacSha256SignSync(keyBytes, msg));
+  try {
+    return bufferToBase64(hmacSha256SignSync(keyBytes, msg));
+  } finally {
+    wipe(keyBytes);
+  }
+}
+
+/**
+ * Verifies a Base64 HMAC-SHA256 tag from {@link hmacSha256SignUtf8KeyBase64}.
+ * Invalid Base64 or a wrong length returns `false` (no throw).
+ *
+ * @param keyUtf8 Secret string.
+ * @param msg Message bytes.
+ * @param tagBase64 Tag from the matching sign helper.
+ * @returns True when the tag is valid.
+ */
+export async function hmacSha256VerifyUtf8KeyBase64(
+  keyUtf8: string,
+  msg: Uint8Array,
+  tagBase64: string,
+): Promise<boolean> {
+  return hmacSha256VerifyUtf8KeyBase64Sync(keyUtf8, msg, tagBase64);
+}
+
+/** Synchronous {@link hmacSha256VerifyUtf8KeyBase64}. */
+export function hmacSha256VerifyUtf8KeyBase64Sync(
+  keyUtf8: string,
+  msg: Uint8Array,
+  tagBase64: string,
+): boolean {
+  const keyBytes = utf8ToBuffer(keyUtf8);
+  try {
+    let tag: Uint8Array;
+    try {
+      tag = base64ToBuffer(tagBase64);
+    } catch {
+      return false;
+    }
+    return hmacSha256VerifySync(keyBytes, msg, tag);
+  } finally {
+    wipe(keyBytes);
+  }
 }
 
 /**
  * HMAC-SHA256 over UTF-8(`JSON.stringify(data)`) with UTF-8 string key; see {@link hmacSha256SignUtf8KeyBase64}.
+ * This is **not** JSON Canonicalization Scheme (RFC 8785): object key order follows `JSON.stringify`.
+ * `undefined` is rejected (`JSON.stringify(undefined)` is not a string).
  *
  * @param keyUtf8 Secret string.
  * @param data `JSON.stringify` input.
@@ -154,5 +201,8 @@ export function hmacSha256SignJsonUtf8KeyBase64Sync(
   keyUtf8: string,
   data: unknown,
 ): string {
+  if (data === undefined) {
+    fail("HMAC-SHA256: JSON data must not be undefined");
+  }
   return hmacSha256SignUtf8KeyBase64Sync(keyUtf8, utf8ToBuffer(JSON.stringify(data)));
 }

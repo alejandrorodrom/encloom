@@ -128,7 +128,7 @@ describe("ecdsa", () => {
       );
 
       const pub64 = pubU.slice(1);
-      expect(() => compress(pub64)).toThrow(/bad point|not on curve/i);
+      expect(hexOf(compress(pub64))).toBe(hexOf(pubC));
       expect(hexOf(decompress(pub64))).toBe(hexOf(pub64));
       expect(decompress(pubU)).toEqual(pubU);
 
@@ -181,7 +181,7 @@ describe("ecdsa", () => {
       expect(hexOf(decompress(pubC))).toBe(hexOf(pubU));
     });
 
-    it("verify with DER signature and with 65-byte r‖s‖v signature", () => {
+    it("verify with DER signature and with 65-byte v‖r‖s signature", () => {
       expect(() => {
         verify(pubU, digest, derSig);
       }).not.toThrow();
@@ -307,18 +307,19 @@ describe("ecdsa", () => {
     const digest = u8("2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824");
 
     it("splitSignature(sig65)", () => {
-      const parts = splitSignature(sig65Eth);
+      const parts = splitSignature(ethereumRecovered65ToNoble65(sig65Eth));
       expect(hexOf(parts.r)).toBe(
         "ce10f7c760f8e9de4de708f8da25973a8ea79b39a7a165a7ac4d11d64a53b8ad",
       );
       expect(hexOf(parts.s)).toBe(
         "596b5cf1530e33e86ba7abe19ef01567e41468e18c087cdfe77896c162eb8a7a",
       );
-      expect(hexOf(parts.v)).toBe("1b");
+      expect(hexOf(parts.v)).toBe("00");
     });
 
     it("joinSignature(splitSignature(sig65))", () => {
-      expect(hexOf(joinSignature(splitSignature(sig65Eth)))).toBe(hexOf(sig65Eth));
+      const noble65 = ethereumRecovered65ToNoble65(sig65Eth);
+      expect(hexOf(joinSignature(splitSignature(noble65)))).toBe(hexOf(noble65));
     });
 
     it("isValidDERSignature(DER)", () => {
@@ -329,12 +330,18 @@ describe("ecdsa", () => {
       expect(isValidDERSignature(sig65Eth)).toBe(false);
     });
 
-    it("signatureExport(65-byte Ethereum) — yields expected DER", () => {
-      expect(hexOf(signatureExport(sig65Eth))).toBe(hexOf(derSig));
+    it("signatureExport(65-byte Noble recovered) — yields expected DER", () => {
+      expect(hexOf(signatureExport(ethereumRecovered65ToNoble65(sig65Eth)))).toBe(
+        hexOf(derSig),
+      );
+    });
+
+    it("signatureExport rejects Ethereum r‖s‖v without conversion", () => {
+      expect(() => signatureExport(sig65Eth)).toThrow(/invalid compact signature/);
     });
 
     it("sanitizeRSVSignature(sig65)", () => {
-      const out = sanitizeRSVSignature(sig65Eth);
+      const out = sanitizeRSVSignature(ethereumRecovered65ToNoble65(sig65Eth));
       expect(out.recovery).toBe(0);
       expect(hexOf(out.signature)).toBe(
         "ce10f7c760f8e9de4de708f8da25973a8ea79b39a7a165a7ac4d11d64a53b8ad596b5cf1530e33e86ba7abe19ef01567e41468e18c087cdfe77896c162eb8a7a",
@@ -349,9 +356,17 @@ describe("ecdsa", () => {
       }).not.toThrow();
     });
 
-    it("sign(true) verifies after Ethereum r‖s‖v layout (s may differ from other implementations)", () => {
-      const eth = recoveredNobleToEthereum65(sign(priv, digest, true));
-      expect(eth.length).toBe(65);
+    it("sign(true) exports to DER and verifies (s may differ from other implementations)", () => {
+      const recovered = sign(priv, digest, true);
+      expect(recovered.length).toBe(65);
+      expect(recovered[0]).toBeLessThanOrEqual(3);
+      expect(() => {
+        verify(pubU, digest, recovered);
+      }).not.toThrow();
+      expect(() => {
+        verify(pubU, digest, signatureExport(recovered));
+      }).not.toThrow();
+      const eth = recoveredNobleToEthereum65(recovered);
       expect(() => {
         verify(pubU, digest, ethereumRecovered65ToNoble65(eth));
       }).not.toThrow();
@@ -414,6 +429,88 @@ describe("ecdsa", () => {
       const ber =
         "308145022100813ef79ccefa9a56f7ba805f0e478584fe5f0dd5f567bc09b5123ccbc983236502206ff18a52dcc0336f7af62400a6dd9b810732baf1ff758000d6f613a556eb31ba";
       expect(() => signatureExport(u8(ber))).toThrow();
+    });
+
+    it("signatureExport(sign(..., true)) verifies and rejects recovered v > 3", () => {
+      const { privateKey, publicKey } = generateKeyPair();
+      const msg = sha256Sync(utf8ToBuffer("export-recovered"));
+      const recovered = sign(privateKey, msg, true);
+      const der = signatureExport(recovered);
+      expect(() => {
+        verify(publicKey, msg, der);
+      }).not.toThrow();
+      const badV = recovered.slice();
+      badV[0] = 4;
+      expect(() => signatureExport(badV)).toThrow(/invalid compact signature/);
+    });
+
+    it("isValidDERSignature rejects 64/65-byte buffers and 0x30-prefixed 66-byte junk", () => {
+      const compact = new Uint8Array(64);
+      compact[0] = 0x30;
+      compact[31] = 1;
+      compact[63] = 1;
+      expect(isValidDERSignature(compact)).toBe(false);
+      const recovered = new Uint8Array(65);
+      recovered[0] = 0;
+      recovered.set(compact, 1);
+      expect(isValidDERSignature(recovered)).toBe(false);
+      const shortCompact = new Uint8Array(64);
+      shortCompact[4] = 1;
+      shortCompact[36] = 1;
+      const shortDer = signatureExport(shortCompact);
+      expect(shortDer.length).toBeLessThan(64);
+      expect(isValidDERSignature(shortDer)).toBe(true);
+      const sixtySix = new Uint8Array(66);
+      sixtySix[0] = 0x30;
+      expect(isValidDERSignature(sixtySix)).toBe(false);
+      const der64 = new Uint8Array(64);
+      der64[0] = 0x30;
+      expect(isValidDERSignature(der64)).toBe(false);
+    });
+  });
+
+  describe("on-curve public keys", () => {
+    it("rejects compressed, uncompressed and 64-byte encodings that are not on secp256k1", () => {
+      const compressedOff = new Uint8Array(33);
+      compressedOff[0] = 0x02;
+      compressedOff.fill(0xff, 1);
+      expect(() => compress(compressedOff)).toThrow("Bad public key");
+      expect(() => decompress(compressedOff)).toThrow("Bad public key");
+
+      const uncompressedZero = new Uint8Array(65);
+      uncompressedZero[0] = 0x04;
+      expect(() => compress(uncompressedZero)).toThrow("Bad public key");
+      expect(() => decompress(uncompressedZero)).toThrow("Bad public key");
+
+      const body64 = new Uint8Array(64);
+      body64.fill(0xff);
+      expect(() => compress(body64)).toThrow("Bad public key");
+      expect(() => decompress(body64)).toThrow("Bad public key");
+    });
+  });
+
+  describe("recover low-S", () => {
+    const n = BigInt(`0x${Buffer.from(EC_GROUP_ORDER).toString("hex")}`);
+
+    function highSTwin(sig: Uint8Array): Uint8Array {
+      const out = sig.slice();
+      out[0] = sig[0] ^ 1;
+      const s = BigInt(`0x${Buffer.from(sig.subarray(33, 65)).toString("hex")}`);
+      const flipped = (n - s).toString(16).padStart(64, "0");
+      out.set(Buffer.from(flipped, "hex"), 33);
+      return out;
+    }
+
+    it("rejects the high-S twin by default and recovers the same key with lowS: false", () => {
+      const { privateKey, publicKey } = generateKeyPair();
+      const msg = sha256Sync(utf8ToBuffer("recover-lows"));
+      const recovered = sign(privateKey, msg, true);
+      const twin = highSTwin(recovered);
+      expect(() => ecdsaRecover(msg, twin, false)).toThrow(ERROR_BAD_SIGNATURE);
+      expect(hexOf(ecdsaRecover(msg, twin, false, { lowS: false }))).toBe(
+        hexOf(publicKey),
+      );
+      expect(hexOf(ecdsaRecover(msg, recovered, false))).toBe(hexOf(publicKey));
     });
   });
 

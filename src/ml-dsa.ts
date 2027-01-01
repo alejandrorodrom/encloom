@@ -38,6 +38,7 @@ import { randomBytes } from "./random";
 import { fail } from "./internal/errors";
 
 export type { MlDsaKeyPair, MlDsaSignOpts } from "./helpers/types";
+export { EncloomError, isEncloomError } from "./internal/errors";
 
 interface MlDsaImpl {
   keygen: (seed?: Uint8Array) => { publicKey: Uint8Array; secretKey: Uint8Array };
@@ -119,7 +120,9 @@ function createMlDsa(impl: MlDsaImpl, lengths: MlDsaLengths): MlDsaApi {
     assert(isBytesOfLength(secretKey, lengths.secretKey), lengths.secretKeyError);
     assert(msg instanceof Uint8Array, ERROR_ML_DSA_MESSAGE);
     assertContext(opts);
-    return impl.sign(msg, secretKey, opts);
+    const nobleOpts =
+      opts?.context !== undefined ? { context: opts.context } : undefined;
+    return impl.sign(msg, secretKey, nobleOpts);
   }
 
   function verify(
@@ -132,8 +135,10 @@ function createMlDsa(impl: MlDsaImpl, lengths: MlDsaLengths): MlDsaApi {
     assert(msg instanceof Uint8Array, ERROR_ML_DSA_MESSAGE);
     assert(isBytesOfLength(sig, lengths.signature), lengths.signatureError);
     assertContext(opts);
+    const nobleOpts =
+      opts?.context !== undefined ? { context: opts.context } : undefined;
     try {
-      if (impl.verify(sig, msg, publicKey, opts)) {
+      if (impl.verify(sig, msg, publicKey, nobleOpts)) {
         return;
       }
     } catch {
