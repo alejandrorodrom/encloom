@@ -19,4 +19,11 @@ describe("hexToBytes", () => {
       ),
     ).toEqual(EC_GROUP_ORDER);
   });
+
+  it("rejects non-hex pairs", () => {
+    expect(() => hexToBytes("1z")).toThrow(/invalid hex/);
+    expect(() => hexToBytes("1g")).toThrow(/invalid hex/);
+    expect(() => hexToBytes("zz")).toThrow(/invalid hex/);
+    expect(() => hexToBytes("gg")).toThrow(/invalid hex/);
+  });
 });

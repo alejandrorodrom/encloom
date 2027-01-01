@@ -144,6 +144,8 @@ function resolveEphemeralSecretKey(opts?: Partial<HybridEncryptOpts>): {
  *   (64 bytes, the only ML-KEM secret format Go `crypto/mlkem` and Node import).
  *   `secretKey` and `mlKemSeed` are non-enumerable and read-only: `JSON.stringify`,
  *   `console.log` (Node), `Object.keys`, spread and `structuredClone` only see `publicKey`.
+ *   `mlKemSeed` is always returned (needed for Go / Node import). Read it by name; 3.0 may
+ *   make it optional.
  * @throws {Error} `mlKemSeed` is not 64 bytes.
  */
 export function generateKeyPair(mlKemSeed?: Uint8Array): HybridKeyPair {

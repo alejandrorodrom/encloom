@@ -6,6 +6,7 @@ import {
   IV_LENGTH,
   KEY_LENGTH,
 } from "../constants";
+import { wipe } from "./bytes";
 
 const NOBLE_CBC_OPTS = { disablePadding: true } as const;
 
@@ -63,7 +64,11 @@ export function aesCbcEncryptSync(
 ): Uint8Array {
   assertAesLengths(iv, key);
   const padded = pkcs7Pad(data, IV_LENGTH);
-  return cbc(key, iv, NOBLE_CBC_OPTS).encrypt(padded);
+  try {
+    return cbc(key, iv, NOBLE_CBC_OPTS).encrypt(padded);
+  } finally {
+    wipe(padded);
+  }
 }
 
 /**
@@ -87,7 +92,11 @@ export function aesCbcDecryptSync(
     throw new Error(ERROR_AES_PKCS7_PADDING);
   }
   const decrypted = cbc(key, iv, NOBLE_CBC_OPTS).decrypt(data);
-  return pkcs7Unpad(decrypted, IV_LENGTH);
+  try {
+    return pkcs7Unpad(decrypted, IV_LENGTH);
+  } finally {
+    wipe(decrypted);
+  }
 }
 
 /**

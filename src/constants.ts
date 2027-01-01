@@ -14,6 +14,7 @@ export const LENGTH_0 = 0;
 export const LENGTH_1 = 1;
 export const LENGTH_12 = 12;
 export const LENGTH_16 = 16;
+export const LENGTH_24 = 24;
 export const LENGTH_32 = 32;
 export const LENGTH_64 = 64;
 export const LENGTH_128 = 128;
@@ -130,7 +131,32 @@ export const ERROR_AES_GCM_KEY_LENGTH =
 export const ERROR_AES_GCM_NONCE_LENGTH =
   "AES-GCM: nonce must be at least 8 bytes";
 export const ERROR_AES_GCM_CIPHERTEXT_LENGTH =
-  "AES-GCM: ciphertext must be longer than the authentication tag";
+  "AES-GCM: ciphertext must be at least the authentication tag";
+
+export const XCHACHA_KEY_LENGTH = LENGTH_32;
+export const XCHACHA_NONCE_LENGTH = LENGTH_24;
+export const XCHACHA_TAG_LENGTH = LENGTH_16;
+
+export const HKDF_DIGEST_SHA256 = SHA256_NODE_ALGO;
+export const HKDF_DIGEST_SHA384 = "sha384";
+export const HKDF_DIGEST_SHA512 = SHA512_NODE_ALGO;
+
+export const ERROR_XCHACHA_KEY_LENGTH =
+  "XChaCha20-Poly1305: key must be 32 bytes";
+export const ERROR_XCHACHA_NONCE_LENGTH =
+  "XChaCha20-Poly1305: nonce must be 24 bytes";
+export const ERROR_XCHACHA_CIPHERTEXT_LENGTH =
+  "XChaCha20-Poly1305: ciphertext must be at least the authentication tag";
+export const ERROR_XCHACHA_DECRYPT = "XChaCha20-Poly1305: decryption failed";
+
+export const ERROR_HKDF_DIGEST =
+  "HKDF: digest must be sha256, sha384 or sha512";
+export const ERROR_HKDF_IKM = "HKDF: IKM must be a Uint8Array";
+export const ERROR_HKDF_SALT = "HKDF: salt must be a Uint8Array";
+export const ERROR_HKDF_INFO = "HKDF: info must be a Uint8Array";
+export const ERROR_HKDF_PRK = "HKDF: PRK must be a Uint8Array";
+export const ERROR_HKDF_LENGTH =
+  "HKDF: length must be an integer from 1 to 255 * HashLen";
 
 export const ERROR_ML_KEM_PUBLIC_KEY =
   "ML-KEM-1024: invalid public key (expected 1568 bytes)";

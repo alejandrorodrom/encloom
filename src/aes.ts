@@ -8,6 +8,8 @@ import {
 /**
  * Encrypts data using AES-256-CBC.
  * Does not authenticate ciphertexts; prefer AES-GCM or encrypt-then-MAC.
+ * @deprecated Since 2.5. Unauthenticated CBC. Use `aesGcmEncrypt` / `aesGcmEncryptSync`.
+ *   Removed from the package root in 3.0.
  * @param iv Initialization vector (16 bytes).
  * @param key Encryption key (32 bytes).
  * @param data Plaintext bytes.
@@ -26,6 +28,8 @@ export async function aesCbcEncrypt(
  * Does not authenticate ciphertexts. Alone, CBC + PKCS#7 can enable
  * padding-oracle attacks if decrypt errors reach an attacker. Prefer AES-GCM
  * or verify a MAC before calling this.
+ * @deprecated Since 2.5. Unauthenticated CBC. Use `aesGcmDecrypt` / `aesGcmDecryptSync`.
+ *   Removed from the package root in 3.0.
  * @param iv Initialization vector (16 bytes).
  * @param key Encryption key (32 bytes).
  * @param data Ciphertext bytes.
@@ -42,6 +46,8 @@ export async function aesCbcDecrypt(
 /**
  * Encrypts data using AES-256-CBC.
  * Does not authenticate ciphertexts; prefer AES-GCM or encrypt-then-MAC.
+ * @deprecated Since 2.5. Unauthenticated CBC. Use `aesGcmEncryptSync`.
+ *   Removed from the package root in 3.0.
  * @param iv Initialization vector (16 bytes).
  * @param key Encryption key (32 bytes).
  * @param data Plaintext bytes.
@@ -60,6 +66,8 @@ export function aesCbcEncryptSync(
  * Does not authenticate ciphertexts. Alone, CBC + PKCS#7 can enable
  * padding-oracle attacks if decrypt errors reach an attacker. Prefer AES-GCM
  * or verify a MAC before calling this.
+ * @deprecated Since 2.5. Unauthenticated CBC. Use `aesGcmDecryptSync`.
+ *   Removed from the package root in 3.0.
  * @param iv Initialization vector (16 bytes).
  * @param key Encryption key (32 bytes).
  * @param data Ciphertext bytes.

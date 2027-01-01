@@ -5,6 +5,37 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.5.0] - 2027-01-01
+
+### Added
+
+- **`encloom/hkdf`:** RFC 5869 `extract`, `expand` and `hkdf` (`sha256` / `sha384` / `sha512`). Re-exported from the package root.
+- **`encloom/xchacha`:** XChaCha20-Poly1305 (`xchachaEncrypt` / `xchachaEncryptSync` / `xchachaDecrypt` / `xchachaDecryptSync`). 32-byte key, 24-byte nonce, empty plaintext allowed. Re-exported from the package root.
+- **ECDSA `lowS`:** optional `{ lowS }` on `sign` and `verify`. Default remains `false` (2.4-compatible). `lowS: true` emits / requires canonical low-S (BIP-62 / BIP-146 / EIP-2).
+
+### Fixed
+
+- **AES-GCM** decrypt accepts a 16-byte ciphertext (empty plaintext), matching NIST SP 800-38D and Web Crypto.
+- **`hexToBuffer` / `hexToBytes`** reject pairs that are not two hex digits (`"1z"` no longer parses as `0x01`).
+
+### Security
+
+- Wipe intermediate secrets in `ecies`, `pbkdf2` / `pbkdf2Sync` and AES-CBC (best-effort `fill(0)`).
+- GitHub Actions pinned by commit SHA. `npm publish` uses `--provenance`.
+
+### Deprecated
+
+- `aes128StringKeyMaterial` and the AES-128 JSON hex helpers (no KDF).
+- `encryptJsonAes256Gcm*` / `decryptJsonAes256Gcm*` (envelope includes the AES key).
+- `encloom/aes` unauthenticated AES-256-CBC.
+- `encloom/ecies` for general use (legacy SHA-512 KDF).
+- `ripemd160` / `ripemd160Sync`.
+
+### Changed
+
+- Document that AES-GCM should use a 12-byte nonce.
+- Document that `ecdsa.generateKeyPair` exposes enumerable `privateKey`, and that ML-KEM key pairs always return the seed.
+
 ## [2.4.0] - 2026-12-31
 
 ### Added

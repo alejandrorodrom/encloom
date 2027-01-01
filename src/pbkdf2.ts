@@ -17,6 +17,7 @@ import type {
   Pbkdf2Result,
 } from "./helpers/types";
 import { assert } from "./helpers/validators";
+import { wipe } from "./internal/bytes";
 import { randomBytes } from "./random";
 
 export type { Pbkdf2Digest, Pbkdf2Options, Pbkdf2Result } from "./helpers/types";
@@ -128,13 +129,17 @@ export function pbkdf2Sync(
   options?: Pbkdf2Options
 ): Pbkdf2Result {
   const params = resolvePbkdf2Params(password, options);
-  const hash =
-    params.digest === PBKDF2_DIGEST_SHA512 ? nobleSha512 : nobleSha256;
-  const key = noblePbkdf2(hash, params.passwordBytes, params.saltBytes, {
-    c: params.iterations,
-    dkLen: params.keyLength,
-  });
-  return toResult(key, params);
+  try {
+    const hash =
+      params.digest === PBKDF2_DIGEST_SHA512 ? nobleSha512 : nobleSha256;
+    const key = noblePbkdf2(hash, params.passwordBytes, params.saltBytes, {
+      c: params.iterations,
+      dkLen: params.keyLength,
+    });
+    return toResult(key, params);
+  } finally {
+    wipe(params.passwordBytes);
+  }
 }
 
 /**
@@ -153,29 +158,33 @@ export async function pbkdf2(
   options?: Pbkdf2Options
 ): Promise<Pbkdf2Result> {
   const params = resolvePbkdf2Params(password, options);
-  const hash =
-    params.digest === PBKDF2_DIGEST_SHA512
-      ? SHA512_BROWSER_ALGO
-      : SHA256_BROWSER_ALGO;
-  const subtle = getSubtleCrypto();
+  try {
+    const hash =
+      params.digest === PBKDF2_DIGEST_SHA512
+        ? SHA512_BROWSER_ALGO
+        : SHA256_BROWSER_ALGO;
+    const subtle = getSubtleCrypto();
 
-  const keyMaterial = await subtle.importKey(
-    "raw",
-    params.passwordBytes as BufferSource,
-    { name: "PBKDF2" },
-    false,
-    ["deriveBits"]
-  );
-  const derivedBits = await subtle.deriveBits(
-    {
-      name: "PBKDF2",
-      salt: params.saltBytes as BufferSource,
-      iterations: params.iterations,
-      hash,
-    },
-    keyMaterial,
-    params.keyLength * 8
-  );
+    const keyMaterial = await subtle.importKey(
+      "raw",
+      params.passwordBytes as BufferSource,
+      { name: "PBKDF2" },
+      false,
+      ["deriveBits"]
+    );
+    const derivedBits = await subtle.deriveBits(
+      {
+        name: "PBKDF2",
+        salt: params.saltBytes as BufferSource,
+        iterations: params.iterations,
+        hash,
+      },
+      keyMaterial,
+      params.keyLength * 8
+    );
 
-  return toResult(new Uint8Array(derivedBits), params);
+    return toResult(new Uint8Array(derivedBits), params);
+  } finally {
+    wipe(params.passwordBytes);
+  }
 }

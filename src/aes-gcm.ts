@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-deprecated -- this module still implements the 2.5-deprecated JSON helpers until 3.0 */
 import { gcm } from "@noble/ciphers/aes.js";
 import {
   AES_GCM_ENVELOPE_NONCE_MAX_LENGTH,
@@ -39,7 +40,7 @@ function assertAesGcmNonce(nonce: Uint8Array): void {
 }
 
 function assertAesGcmCiphertext(ct: Uint8Array): void {
-  if (ct.length <= AES_GCM_TAG_LENGTH) {
+  if (ct.length < AES_GCM_TAG_LENGTH) {
     throw new Error(ERROR_AES_GCM_CIPHERTEXT_LENGTH);
   }
 }
@@ -60,7 +61,7 @@ function assertEnvelopeNonceByteLength(n: number): void {
  * AES-GCM encrypt (128-bit tag). Ciphertext layout matches Web Crypto `AES-GCM`
  * (`ciphertext || tag`). Delegates to {@link aesGcmEncryptSync}.
  *
- * @param nonce IV/nonce; use {@link AES_GCM_NONCE_LENGTH} bytes when possible (minimum 8).
+ * @param nonce IV/nonce; use {@link AES_GCM_NONCE_LENGTH} (12) bytes. Minimum accepted length is 8.
  * @param key Raw AES key: 16, 24, or 32 bytes.
  * @param plaintext Plaintext.
  * @param aad Optional AAD; must match on decrypt.
@@ -79,9 +80,9 @@ export async function aesGcmEncrypt(
 /**
  * AES-GCM encrypt (128-bit tag); same output layout as Web Crypto `AES-GCM`.
  *
- * @param nonce IV/nonce (≥ 8 bytes; {@link AES_GCM_NONCE_LENGTH} recommended).
+ * @param nonce IV/nonce (≥ 8 bytes; {@link AES_GCM_NONCE_LENGTH} = 12 recommended).
  * @param key Raw AES key (16, 24, or 32 bytes).
- * @param plaintext Plaintext.
+ * @param plaintext Plaintext (may be empty).
  * @param aad Optional AAD.
  * @returns Ciphertext with tag appended.
  * @throws {Error} Invalid key or nonce length, or cipher failure.
@@ -121,7 +122,7 @@ export async function aesGcmDecrypt(
  *
  * @param nonce Same as encrypt.
  * @param key Same as encrypt.
- * @param ciphertext Ciphertext including tag.
+ * @param ciphertext Ciphertext including tag (empty plaintext yields a 16-byte tag).
  * @param aad Same optional AAD as encrypt.
  * @returns Plaintext.
  * @throws {Error} Invalid inputs or authentication failure.
@@ -143,6 +144,8 @@ export function aesGcmDecryptSync(
  * {@link aes128StringKeyMaterial} (`padEnd(16)` then UTF-8; must be 16 bytes). Random
  * {@link AES_GCM_NONCE_LENGTH}-byte nonce per call. Returns lowercase hex: `nonce || ct||tag`.
  *
+ * @deprecated Since 2.5. Passphrase padding is not a KDF. Derive a key with `pbkdf2` and
+ *   encrypt with `aesGcmEncryptSync`. Removed in 3.0.
  * @param data Any `JSON.stringify` input.
  * @param key Passphrase (see {@link aes128StringKeyMaterial} constraints).
  * @returns Lowercase hex wire string.
@@ -160,6 +163,7 @@ export function encryptObjectAes128GcmJsonHex(data: unknown, key: string): strin
  * Inverse of {@link encryptObjectAes128GcmJsonHex}: hex → nonce + ciphertext||tag, then
  * `JSON.parse` on UTF-8 plaintext. Narrow the return type at the call site.
  *
+ * @deprecated Since 2.5. Pair of {@link encryptObjectAes128GcmJsonHex}. Removed in 3.0.
  * @param hex Wire from {@link encryptObjectAes128GcmJsonHex} (hex as accepted by {@link hexToBuffer}).
  * @param key Same passphrase as encrypt.
  * @returns Parsed JSON (`unknown`).
@@ -195,9 +199,12 @@ function encryptJsonAes256GcmWireSync(data: unknown, nonceByteLength: number): A
  * AES-256-GCM over `JSON.stringify(data)` with random 32-byte key. Wire: {@link AesGcmJsonWire}
  * (Base64 `iv`/`stream`, unpadded Base64url `key`).
  *
+ * @deprecated Since 2.5. The returned envelope includes the AES key in `key`. Store the key
+ *   separately and use `aesGcmEncryptSync`, or use `ecies-p384` / `hybrid-kem` / `hpke` for a
+ *   self-contained envelope. Removed in 3.0.
  * @param data Any `JSON.stringify` input.
  * @param nonceByteLength Nonce size in bytes; default {@link AES_GCM_NONCE_LENGTH} (8–{@link AES_GCM_ENVELOPE_NONCE_MAX_LENGTH}).
- * @returns Serializable envelope.
+ * @returns Serializable envelope that includes the encryption key.
  * @throws {Error} Invalid `nonceByteLength`, key or nonce length, encrypt failure, or `JSON.stringify` failure.
  */
 export function encryptJsonAes256GcmSync(
@@ -207,7 +214,10 @@ export function encryptJsonAes256GcmSync(
   return encryptJsonAes256GcmWireSync(data, nonceByteLength);
 }
 
-/** Async {@link encryptJsonAes256GcmSync}. */
+/**
+ * Async {@link encryptJsonAes256GcmSync}.
+ * @deprecated Since 2.5. See {@link encryptJsonAes256GcmSync}. Removed in 3.0.
+ */
 export async function encryptJsonAes256Gcm(
   data: unknown,
   nonceByteLength: number = AES_GCM_NONCE_LENGTH,
@@ -219,6 +229,7 @@ export async function encryptJsonAes256Gcm(
  * Decrypts {@link AesGcmJsonWire} from {@link encryptJsonAes256GcmSync}. Verifies GCM tag, then
  * `JSON.parse` on UTF-8 plaintext.
  *
+ * @deprecated Since 2.5. See {@link encryptJsonAes256GcmSync}. Removed in 3.0.
  * @param wire Envelope ({@link AesGcmJsonWire}).
  * @returns Parsed JSON (`unknown`).
  * @throws {Error} Bad encoding, lengths, or auth failure.
@@ -232,7 +243,10 @@ export function decryptJsonAes256GcmSync(wire: AesGcmJsonWire): unknown {
   return JSON.parse(bufferToUtf8(pt));
 }
 
-/** Async {@link decryptJsonAes256GcmSync}. */
+/**
+ * Async {@link decryptJsonAes256GcmSync}.
+ * @deprecated Since 2.5. See {@link encryptJsonAes256GcmSync}. Removed in 3.0.
+ */
 export async function decryptJsonAes256Gcm(wire: AesGcmJsonWire): Promise<unknown> {
   return decryptJsonAes256GcmSync(wire);
 }

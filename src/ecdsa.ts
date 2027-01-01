@@ -7,7 +7,7 @@ import {
   PREFIXED_KEY_LENGTH,
 } from "./constants";
 import { derDecodeEcdsaSignature, derEncodeEcdsaSignature } from "./internal/der";
-import type { KeyPair } from "./helpers/types";
+import type { EcdsaSignOpts, KeyPair } from "./helpers/types";
 import {
   isCompressed,
   isDecompressed,
@@ -87,6 +87,9 @@ export function getPublicCompressed(privateKey: Uint8Array): Uint8Array {
 
 /**
  * Generates a secp256k1 key pair.
+ * Unlike PQ / P-384 pairs, `privateKey` is enumerable: `JSON.stringify`,
+ * `Object.keys` and object spread include it. Do not log or serialize the pair.
+ * Sealing `privateKey` the same way as the other modules is planned for 3.0.
  * @returns Object with private and public key bytes.
  */
 export function generateKeyPair(): KeyPair {
@@ -116,19 +119,22 @@ export function signatureExport(sig: Uint8Array): Uint8Array {
  * @param privateKey Private key bytes (32 bytes).
  * @param msg Message digest bytes.
  * @param rsvSig If true, returns recovered format (65 bytes); otherwise compact format (64 bytes).
+ * @param opts Optional `{ lowS }`. Default `lowS: false` (2.4-compatible). Pass `lowS: true`
+ *   to emit the canonical low-S form required by BIP-62 / BIP-146 and EIP-2. 3.0 will default to `true`.
  * @returns Signature bytes.
  */
 export function sign(
   privateKey: Uint8Array,
   msg: Uint8Array,
-  rsvSig = false
+  rsvSig = false,
+  opts?: EcdsaSignOpts,
 ): Uint8Array {
   checkPrivateKey(privateKey);
   checkMessage(msg);
   return secp.sign(msg, privateKey, {
     prehash: false,
     format: rsvSig ? "recovered" : "compact",
-    lowS: false,
+    lowS: opts?.lowS === true,
   });
 }
 
@@ -154,12 +160,15 @@ export function recover(
  * @param publicKey Public key bytes.
  * @param msg Message digest bytes.
  * @param sig Signature bytes in DER, compact, or recovered format.
+ * @param opts Optional `{ lowS }`. Default `lowS: false` accepts both `s` and `n - s`.
+ *   Pass `lowS: true` to reject high-S signatures (BIP-62 / BIP-146 / EIP-2). 3.0 will default to `true`.
  * @throws Error when signature is invalid.
  */
 export function verify(
   publicKey: Uint8Array,
   msg: Uint8Array,
-  sig: Uint8Array
+  sig: Uint8Array,
+  opts?: EcdsaSignOpts,
 ): void {
   checkPublicKey(publicKey);
   checkMessage(msg);
@@ -180,7 +189,7 @@ export function verify(
   const ok = secp.verify(sigBytes, msg, publicKey, {
     prehash: false,
     format,
-    lowS: false,
+    lowS: opts?.lowS === true,
   });
   if (!ok) throw new Error(ERROR_BAD_SIGNATURE);
 }

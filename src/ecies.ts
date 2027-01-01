@@ -21,6 +21,7 @@ import {
 } from "./hmac";
 import { randomBytes } from "./random";
 import { sha512, sha512Sync } from "./internal/sha512";
+import { wipe } from "./internal/bytes";
 import {
   ECIES_SERIALIZED_MIN_LENGTH,
   ERROR_BAD_EPHEM_PRIVATE_KEY,
@@ -73,8 +74,16 @@ async function getEciesKeys(
   publicKey: Uint8Array
 ): Promise<{ encryptionKey: Uint8Array; macKey: Uint8Array }> {
   const sharedKey = getSharedKey(privateKey, publicKey);
-  const hash = await sha512(sharedKey);
-  return { encryptionKey: getEncryptionKey(hash), macKey: getMacKey(hash) };
+  try {
+    const hash = await sha512(sharedKey);
+    try {
+      return { encryptionKey: getEncryptionKey(hash), macKey: getMacKey(hash) };
+    } finally {
+      wipe(hash);
+    }
+  } finally {
+    wipe(sharedKey);
+  }
 }
 
 /**
@@ -85,8 +94,16 @@ async function getEciesKeys(
  */
 function getEciesKeysSync(privateKey: Uint8Array, publicKey: Uint8Array) {
   const sharedKey = getSharedKey(privateKey, publicKey);
-  const hash = sha512Sync(sharedKey);
-  return { encryptionKey: getEncryptionKey(hash), macKey: getMacKey(hash) };
+  try {
+    const hash = sha512Sync(sharedKey);
+    try {
+      return { encryptionKey: getEncryptionKey(hash), macKey: getMacKey(hash) };
+    } finally {
+      wipe(hash);
+    }
+  } finally {
+    wipe(sharedKey);
+  }
 }
 
 /**
@@ -100,18 +117,24 @@ function getEphemKeyPair(opts?: Partial<PreEncryptOpts>) {
     if (!isValidPrivateKey(fixed)) {
       throw new Error(ERROR_BAD_EPHEM_PRIVATE_KEY);
     }
-    return { ephemPrivateKey: fixed, ephemPublicKey: getPublic(fixed) };
+    return {
+      ephemPrivateKey: fixed,
+      ephemPublicKey: getPublic(fixed),
+      owned: false,
+    };
   }
   let ephemPrivateKey = randomBytes(KEY_LENGTH);
   while (!isValidPrivateKey(ephemPrivateKey)) {
     ephemPrivateKey = randomBytes(KEY_LENGTH);
   }
   const ephemPublicKey = getPublic(ephemPrivateKey);
-  return { ephemPrivateKey, ephemPublicKey };
+  return { ephemPrivateKey, ephemPublicKey, owned: true };
 }
 
 /**
  * Encrypts a message with ECIES.
+ * @deprecated Since 2.5 for general use. Prefer `encloom/ecies-p384`, `encloom/hybrid-kem`
+ *   or `encloom/hpke`. This module stays for existing secp256k1 wires; 3.0 removes it from the package root.
  * @param publicKeyTo Recipient public key bytes.
  * @param msg Plaintext bytes.
  * @param opts Test-only overrides (`iv`, `ephemPrivateKey`). Fixing them makes
@@ -123,21 +146,28 @@ export async function encrypt(
   msg: Uint8Array,
   opts?: Partial<PreEncryptOpts>
 ): Promise<Encrypted> {
-  const { ephemPrivateKey, ephemPublicKey } = getEphemKeyPair(opts);
-  const { encryptionKey, macKey } = await getEciesKeys(
-    ephemPrivateKey,
-    publicKeyTo
-  );
-  const iv = opts?.iv ?? randomBytes(IV_LENGTH);
-  const ciphertext = await aesCbcEncrypt(iv, encryptionKey, msg);
-  const dataToMac = concatBuffers(iv, ephemPublicKey, ciphertext);
-  const mac = await hmacSha256Sign(macKey, dataToMac);
-  return { iv, ephemPublicKey, ciphertext, mac };
+  const { ephemPrivateKey, ephemPublicKey, owned } = getEphemKeyPair(opts);
+  let encryptionKey: Uint8Array | undefined;
+  let macKey: Uint8Array | undefined;
+  try {
+    ({ encryptionKey, macKey } = await getEciesKeys(
+      ephemPrivateKey,
+      publicKeyTo
+    ));
+    const iv = opts?.iv ?? randomBytes(IV_LENGTH);
+    const ciphertext = await aesCbcEncrypt(iv, encryptionKey, msg);
+    const dataToMac = concatBuffers(iv, ephemPublicKey, ciphertext);
+    const mac = await hmacSha256Sign(macKey, dataToMac);
+    return { iv, ephemPublicKey, ciphertext, mac };
+  } finally {
+    wipe(encryptionKey, macKey, owned ? ephemPrivateKey : undefined);
+  }
 }
 
 /**
  * Decrypts an ECIES payload.
  * Normalizes `ephemPublicKey` to uncompressed before the MAC check.
+ * @deprecated Since 2.5 for general use. See {@link encrypt}.
  * @param privateKey Recipient private key bytes.
  * @param opts Encrypted payload.
  * @returns Decrypted plaintext bytes.
@@ -148,18 +178,25 @@ export async function decrypt(
 ): Promise<Uint8Array> {
   const { iv, mac, ciphertext } = opts;
   const ephemPublicKey = decompress(opts.ephemPublicKey);
-  const { encryptionKey, macKey } = await getEciesKeys(
-    privateKey,
-    ephemPublicKey
-  );
-  const dataToMac = concatBuffers(iv, ephemPublicKey, ciphertext);
-  const macTest = await hmacSha256Verify(macKey, dataToMac, mac);
-  assert(macTest, ERROR_BAD_MAC);
-  return aesCbcDecrypt(iv, encryptionKey, ciphertext);
+  let encryptionKey: Uint8Array | undefined;
+  let macKey: Uint8Array | undefined;
+  try {
+    ({ encryptionKey, macKey } = await getEciesKeys(
+      privateKey,
+      ephemPublicKey
+    ));
+    const dataToMac = concatBuffers(iv, ephemPublicKey, ciphertext);
+    const macTest = await hmacSha256Verify(macKey, dataToMac, mac);
+    assert(macTest, ERROR_BAD_MAC);
+    return await aesCbcDecrypt(iv, encryptionKey, ciphertext);
+  } finally {
+    wipe(encryptionKey, macKey);
+  }
 }
 
 /**
  * Encrypts a message with ECIES using sync primitives.
+ * @deprecated Since 2.5 for general use. See {@link encrypt}.
  * @param publicKeyTo Recipient public key bytes.
  * @param msg Plaintext bytes.
  * @param opts Test-only overrides (`iv`, `ephemPrivateKey`). Fixing them makes
@@ -171,21 +208,28 @@ export function encryptSync(
   msg: Uint8Array,
   opts?: Partial<PreEncryptOpts>
 ): Encrypted {
-  const { ephemPrivateKey, ephemPublicKey } = getEphemKeyPair(opts);
-  const { encryptionKey, macKey } = getEciesKeysSync(
-    ephemPrivateKey,
-    publicKeyTo
-  );
-  const iv = opts?.iv ?? randomBytes(IV_LENGTH);
-  const ciphertext = aesCbcEncryptSync(iv, encryptionKey, msg);
-  const dataToMac = concatBuffers(iv, ephemPublicKey, ciphertext);
-  const mac = hmacSha256SignSync(macKey, dataToMac);
-  return { iv, ephemPublicKey, ciphertext, mac };
+  const { ephemPrivateKey, ephemPublicKey, owned } = getEphemKeyPair(opts);
+  let encryptionKey: Uint8Array | undefined;
+  let macKey: Uint8Array | undefined;
+  try {
+    ({ encryptionKey, macKey } = getEciesKeysSync(
+      ephemPrivateKey,
+      publicKeyTo
+    ));
+    const iv = opts?.iv ?? randomBytes(IV_LENGTH);
+    const ciphertext = aesCbcEncryptSync(iv, encryptionKey, msg);
+    const dataToMac = concatBuffers(iv, ephemPublicKey, ciphertext);
+    const mac = hmacSha256SignSync(macKey, dataToMac);
+    return { iv, ephemPublicKey, ciphertext, mac };
+  } finally {
+    wipe(encryptionKey, macKey, owned ? ephemPrivateKey : undefined);
+  }
 }
 
 /**
  * Decrypts an ECIES payload using sync primitives.
  * Normalizes `ephemPublicKey` to uncompressed before the MAC check.
+ * @deprecated Since 2.5 for general use. See {@link encrypt}.
  * @param privateKey Recipient private key bytes.
  * @param opts Encrypted payload.
  * @returns Decrypted plaintext bytes.
@@ -196,18 +240,25 @@ export function decryptSync(
 ): Uint8Array {
   const { iv, mac, ciphertext } = opts;
   const ephemPublicKey = decompress(opts.ephemPublicKey);
-  const { encryptionKey, macKey } = getEciesKeysSync(
-    privateKey,
-    ephemPublicKey
-  );
-  const dataToMac = concatBuffers(iv, ephemPublicKey, ciphertext);
-  const macTest = hmacSha256VerifySync(macKey, dataToMac, mac);
-  assert(macTest, ERROR_BAD_MAC);
-  return aesCbcDecryptSync(iv, encryptionKey, ciphertext);
+  let encryptionKey: Uint8Array | undefined;
+  let macKey: Uint8Array | undefined;
+  try {
+    ({ encryptionKey, macKey } = getEciesKeysSync(
+      privateKey,
+      ephemPublicKey
+    ));
+    const dataToMac = concatBuffers(iv, ephemPublicKey, ciphertext);
+    const macTest = hmacSha256VerifySync(macKey, dataToMac, mac);
+    assert(macTest, ERROR_BAD_MAC);
+    return aesCbcDecryptSync(iv, encryptionKey, ciphertext);
+  } finally {
+    wipe(encryptionKey, macKey);
+  }
 }
 
 /**
  * Serializes an encrypted payload into a single byte array.
+ * @deprecated Since 2.5 for general use. See {@link encrypt}.
  * @param opts Encrypted payload.
  * @returns Serialized payload bytes.
  */
@@ -218,6 +269,7 @@ export function serialize(opts: Encrypted): Uint8Array {
 
 /**
  * Deserializes a byte array into an encrypted payload object.
+ * @deprecated Since 2.5 for general use. See {@link encrypt}.
  * @param buf Serialized payload bytes.
  * @returns Encrypted payload.
  */

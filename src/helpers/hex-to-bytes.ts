@@ -3,12 +3,17 @@
  *
  * @param hex Contiguous hex digits (no `0x` stripping).
  * @returns `number[]` of byte values.
+ * @throws {Error} When a pair is not two hex digits.
  */
 export function hexToBytes(hex: string): number[] {
   const clean = hex.length % 2 ? `0${hex}` : hex;
   const out: number[] = [];
   for (let i = 0; i < clean.length; i += 2) {
-    out.push(Number.parseInt(clean.slice(i, i + 2), 16));
+    const pair = clean.slice(i, i + 2);
+    if (!/^[0-9A-Fa-f]{2}$/.test(pair)) {
+      throw new Error("hexToBytes: invalid hex character");
+    }
+    out.push(Number.parseInt(pair, 16));
   }
   return out;
 }

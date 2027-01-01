@@ -1,7 +1,7 @@
 {
   "name": "encloom",
-  "version": "2.4.0",
-  "description": "TypeScript/JavaScript cryptographic toolkit: SHA-2 and SHA-3 (incl. Keccak), HMAC, AES-CBC, AES-GCM, PBKDF2, secure random, secp256k1 (ECDSA, ECDH, ECIES), classical P-384 ECIES, and post-quantum hybrid encryption (ML-KEM-1024 + P-384, HPKE). Subpath exports with tree-shaking; APIs use Uint8Array.",
+  "version": "2.5.0",
+  "description": "TypeScript/JavaScript cryptographic toolkit: SHA-2 and SHA-3 (incl. Keccak), HMAC, HKDF, AES-CBC, AES-GCM, XChaCha20-Poly1305, PBKDF2, secure random, secp256k1 (ECDSA, ECDH, ECIES), classical P-384 ECIES, and post-quantum hybrid encryption (ML-KEM-1024 + P-384, HPKE). Subpath exports with tree-shaking; APIs use Uint8Array.",
   "engines": {
     "node": ">=20.19.0"
   },
@@ -219,6 +219,17 @@
         "default": "./dist/hmac.js"
       }
     },
+    "./hkdf": {
+      "types": "./dist/hkdf.d.ts",
+      "import": {
+        "types": "./dist/hkdf.d.mts",
+        "default": "./dist/hkdf.mjs"
+      },
+      "require": {
+        "types": "./dist/hkdf.d.ts",
+        "default": "./dist/hkdf.js"
+      }
+    },
     "./pbkdf2": {
       "types": "./dist/pbkdf2.d.ts",
       "import": {
@@ -261,6 +272,17 @@
       "require": {
         "types": "./dist/sha3.d.ts",
         "default": "./dist/sha3.js"
+      }
+    },
+    "./xchacha": {
+      "types": "./dist/xchacha.d.ts",
+      "import": {
+        "types": "./dist/xchacha.d.mts",
+        "default": "./dist/xchacha.mjs"
+      },
+      "require": {
+        "types": "./dist/xchacha.d.ts",
+        "default": "./dist/xchacha.js"
       }
     }
   },
@@ -320,6 +342,9 @@
       "hmac": [
         "./dist/hmac.d.ts"
       ],
+      "hkdf": [
+        "./dist/hkdf.d.ts"
+      ],
       "pbkdf2": [
         "./dist/pbkdf2.d.ts"
       ],
@@ -331,6 +356,9 @@
       ],
       "sha3": [
         "./dist/sha3.d.ts"
+      ],
+      "xchacha": [
+        "./dist/xchacha.d.ts"
       ]
     }
   },
@@ -364,6 +392,8 @@
     "aes",
     "aes-gcm",
     "hmac",
+    "hkdf",
+    "xchacha20-poly1305",
     "pbkdf2",
     "sha256",
     "sha3",

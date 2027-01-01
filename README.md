@@ -4,7 +4,7 @@
 
 [![npm version](https://img.shields.io/npm/v/encloom.svg)](https://www.npmjs.com/package/encloom) [![npm downloads](https://img.shields.io/npm/dm/encloom.svg)](https://www.npmjs.com/package/encloom) [![minified](https://img.shields.io/bundlephobia/min/encloom?label=minified&style=flat)](https://bundlephobia.com/package/encloom) [![minified + gzip](https://img.shields.io/bundlephobia/minzip/encloom?label=minified%20%2B%20gzip&style=flat)](https://bundlephobia.com/package/encloom) [![tree shaking](https://img.shields.io/badge/tree%20shaking-supported-brightgreen?style=flat)](https://bundlephobia.com/package/encloom) [![install size](https://packagephobia.com/badge?p=encloom)](https://packagephobia.com/result?p=encloom) [![License: MIT](https://img.shields.io/npm/l/encloom.svg)](https://github.com/alejandrorodrom/encloom/blob/main/LICENSE) [![GitHub stars](https://img.shields.io/github/stars/alejandrorodrom/encloom.svg)](https://github.com/alejandrorodrom/encloom/stargazers) [![CI](https://github.com/alejandrorodrom/encloom/actions/workflows/ci.yml/badge.svg)](https://github.com/alejandrorodrom/encloom/actions/workflows/ci.yml) [![Coverage Status](https://coveralls.io/repos/github/alejandrorodrom/encloom/badge.svg?branch=main)](https://coveralls.io/github/alejandrorodrom/encloom) [![npm audit](https://github.com/alejandrorodrom/encloom/actions/workflows/npm-audit.yml/badge.svg)](https://github.com/alejandrorodrom/encloom/actions/workflows/npm-audit.yml) [![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat&logo=typescript&logoColor=white)](https://www.typescriptlang.org/) [![Node](https://img.shields.io/badge/node-%3E%3D20.19.0-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 
-> TypeScript/JavaScript cryptographic toolkit: SHA-2 and SHA-3 (incl. Keccak), HMAC, AES-CBC, **AES-GCM**, PBKDF2, secure random, secp256k1 (ECDSA, ECDH, ECIES), classical **P-384 ECIES**, and **post-quantum hybrid encryption** (ML-KEM-1024 + P-384, plus HPKE RFC 9180). **Subpath** exports with tree-shaking. Binary I/O uses **`Uint8Array`** (not Node **`Buffer`**, including helper names that say `*Buffer` for enc-utils–style compatibility).
+> TypeScript/JavaScript cryptographic toolkit: SHA-2 and SHA-3 (incl. Keccak), HMAC, **HKDF**, AES-CBC, **AES-GCM**, **XChaCha20-Poly1305**, PBKDF2, secure random, secp256k1 (ECDSA, ECDH, ECIES), classical **P-384 ECIES**, and **post-quantum hybrid encryption** (ML-KEM-1024 + P-384, plus HPKE RFC 9180). **Subpath** exports with tree-shaking. Binary I/O uses **`Uint8Array`** (not Node **`Buffer`**, including helper names that say `*Buffer` for enc-utils–style compatibility).
 
 <h2 id="sec-installation">Installation</h2>
 
@@ -34,8 +34,11 @@ Subpath entry points: `encloom/<module>`. The package root **`encloom`** re-expo
   - [`encloom/sha2`](#mod-encloom-sha2)
   - [`encloom/sha3`](#mod-encloom-sha3)
   - [`encloom/hmac`](#mod-encloom-hmac)
+  - [`encloom/hkdf`](#mod-encloom-hkdf)
   - [`encloom/aes`](#mod-encloom-aes)
   - [`encloom/aes-gcm`](#mod-encloom-aes-gcm)
+  - [`encloom/xchacha`](#mod-encloom-xchacha)
+  - [Deprecated in 2.5](#sec-deprecated-25)
   - [`encloom/ecdsa`](#mod-encloom-ecdsa)
   - [`encloom/ecdh`](#mod-encloom-ecdh)
   - [`encloom/ecies`](#mod-encloom-ecies)
@@ -73,11 +76,13 @@ Symbols exported per import path (types compile-time only). First column → [Mo
 | [`encloom/sha2`](#mod-encloom-sha2) | `sha256`, `sha256Sync`, `sha256Utf8Hex`, `sha256Utf8HexSync`, `sha512`, `sha512Sync`, `ripemd160`, `ripemd160Sync` |
 | [`encloom/sha3`](#mod-encloom-sha3) | `sha3`, `keccak256` |
 | [`encloom/hmac`](#mod-encloom-hmac) | `hmacSha256Sign`, `hmacSha256SignSync`, `hmacSha256Verify`, `hmacSha256VerifySync`, `hmacSha512Sign`, `hmacSha512SignSync`, `hmacSha512Verify`, `hmacSha512VerifySync`, `hmacSha256SignUtf8KeyBase64`, `hmacSha256SignUtf8KeyBase64Sync`, `hmacSha256SignJsonUtf8KeyBase64`, `hmacSha256SignJsonUtf8KeyBase64Sync` |
-| [`encloom/aes`](#mod-encloom-aes) | `aesCbcEncrypt`, `aesCbcDecrypt`, `aesCbcEncryptSync`, `aesCbcDecryptSync` |
-| [`encloom/aes-gcm`](#mod-encloom-aes-gcm) | `aesGcmEncrypt`, `aesGcmEncryptSync`, `aesGcmDecrypt`, `aesGcmDecryptSync`, `encryptObjectAes128GcmJsonHex`, `decryptObjectAes128GcmJsonHex`, `encryptJsonAes256Gcm`, `encryptJsonAes256GcmSync`, `decryptJsonAes256Gcm`, `decryptJsonAes256GcmSync` |
+| [`encloom/hkdf`](#mod-encloom-hkdf) | `extract`, `expand`, `hkdf`; types `HkdfDigest`, `HkdfOptions` |
+| [`encloom/aes`](#mod-encloom-aes) | `aesCbcEncrypt`, `aesCbcDecrypt`, `aesCbcEncryptSync`, `aesCbcDecryptSync` (**deprecated** in 2.5) |
+| [`encloom/aes-gcm`](#mod-encloom-aes-gcm) | `aesGcmEncrypt`, `aesGcmEncryptSync`, `aesGcmDecrypt`, `aesGcmDecryptSync`, `encryptObjectAes128GcmJsonHex`, `decryptObjectAes128GcmJsonHex`, `encryptJsonAes256Gcm`, `encryptJsonAes256GcmSync`, `decryptJsonAes256Gcm`, `decryptJsonAes256GcmSync` (JSON helpers **deprecated** in 2.5) |
+| [`encloom/xchacha`](#mod-encloom-xchacha) | `xchachaEncrypt`, `xchachaEncryptSync`, `xchachaDecrypt`, `xchachaDecryptSync` |
 | [`encloom/ecdsa`](#mod-encloom-ecdsa) | `generatePrivate`, `generateKeyPair`, `getPublic`, `getPublicCompressed`, `compress`, `decompress`, `signatureExport`, `sign`, `recover`, `verify` |
 | [`encloom/ecdh`](#mod-encloom-ecdh) | `derive` |
-| [`encloom/ecies`](#mod-encloom-ecies) | `encrypt`, `decrypt`, `encryptSync`, `decryptSync`, `serialize`, `deserialize` |
+| [`encloom/ecies`](#mod-encloom-ecies) | `encrypt`, `decrypt`, `encryptSync`, `decryptSync`, `serialize`, `deserialize` (**deprecated** in 2.5) |
 | [`encloom/ecies-p384`](#mod-encloom-ecies-p384) | `generateKeyPair`, `encrypt`, `encryptSync`, `decrypt`, `decryptSync`, `serialize`, `deserialize`; types `EciesP384KeyPair`, `EciesP384Encrypted`, `EciesP384EncryptOpts` |
 | [`encloom/ml-kem`](#mod-encloom-ml-kem) | `generateKeyPair`, `encapsulate`, `decapsulate`; types `MlKemKeyPair`, `MlKemEncapsulation` |
 | [`encloom/hybrid-kem`](#mod-encloom-hybrid-kem) | `generateKeyPair`, `encrypt`, `encryptSync`, `decrypt`, `decryptSync`, `serialize`, `deserialize`; types `HybridPublicKey`, `HybridSecretKey`, `HybridKeyPair`, `HybridEncrypted`, `HybridEncryptOpts` |
@@ -90,11 +95,11 @@ Symbols exported per import path (types compile-time only). First column → [Mo
 | [`encloom/helpers/byte-conversions`](#mod-helpers-byte-conversions) | Enc-utils–style string/byte helpers: [full list and symbol table](#mod-helpers-byte-conversions) (entire `byte-conversions` source is public) |
 | [`encloom/helpers/validators`](#mod-helpers-validators) | `assert`, `isScalar`, `isValidPrivateKey`, `equalConstTime`, `isValidKeyLength`, `checkPrivateKey`, `checkPublicKey`, `checkMessage` |
 | [`encloom/helpers/util`](#mod-helpers-util) | `isCompressed`, `isDecompressed`, `isPrefixed`, `sanitizePublicKey`, `exportRecoveryParam`, `importRecoveryParam`, `splitSignature`, `joinSignature`, `isValidDERSignature`, `sanitizeRSVSignature` |
-| [`encloom/helpers/types`](#mod-helpers-types) | Types: `Encrypted`, `PreEncryptOpts`, `KeyPair`, `Signature`, `SignResult`, `Pbkdf2Digest`, `Pbkdf2Options`, `Pbkdf2Result`, `AesGcmJsonWire`, `MlKemKeyPair`, `MlKemEncapsulation`, `HybridPublicKey`, `HybridSecretKey`, `HybridKeyPair`, `HybridEncrypted`, `HybridEncryptOpts`, `HpkeKeyPair`, `HpkeEncrypted`, `HpkeEncryptOpts`, `EciesP384KeyPair`, `EciesP384Encrypted`, `EciesP384EncryptOpts` |
+| [`encloom/helpers/types`](#mod-helpers-types) | Types: `Encrypted`, `PreEncryptOpts`, `KeyPair`, `EcdsaSignOpts`, `Signature`, `SignResult`, `Pbkdf2Digest`, `Pbkdf2Options`, `Pbkdf2Result`, `AesGcmJsonWire`, `MlKemKeyPair`, `MlKemEncapsulation`, `HybridPublicKey`, `HybridSecretKey`, `HybridKeyPair`, `HybridEncrypted`, `HybridEncryptOpts`, `HpkeKeyPair`, `HpkeEncrypted`, `HpkeEncryptOpts`, `EciesP384KeyPair`, `EciesP384Encrypted`, `EciesP384EncryptOpts` |
 
 <h4 id="mod-constants-list">Exported constants</h4>
 
-`HEX_ENC`, `UTF8_ENC`, `BINARY_ENC`, `ENCRYPT_OP`, `DECRYPT_OP`, `SIGN_OP`, `VERIFY_OP`, `LENGTH_0`, `LENGTH_1`, `LENGTH_12`, `LENGTH_16`, `LENGTH_32`, `LENGTH_64`, `LENGTH_128`, `LENGTH_256`, `LENGTH_512`, `LENGTH_1024`, `AES_LENGTH`, `HMAC_LENGTH`, `AES_BROWSER_ALGO`, `HMAC_BROWSER_ALGO`, `HMAC_BROWSER`, `SHA256_BROWSER_ALGO`, `SHA512_BROWSER_ALGO`, `AES_NODE_ALGO`, `HMAC_NODE_ALGO`, `SHA256_NODE_ALGO`, `SHA512_NODE_ALGO`, `RIPEMD160_NODE_ALGO`, `PBKDF2_DIGEST_SHA256`, `PBKDF2_DIGEST_SHA512`, `PREFIX_LENGTH`, `KEY_LENGTH`, `IV_LENGTH`, `AES_GCM_NONCE_LENGTH`, `AES_GCM_ENVELOPE_NONCE_MAX_LENGTH`, `AES_GCM_TAG_LENGTH`, `MAC_LENGTH`, `DECOMPRESSED_LENGTH`, `PREFIXED_KEY_LENGTH`, `PREFIXED_DECOMPRESSED_LENGTH`, `ECIES_SERIALIZED_MIN_LENGTH`, `MAX_KEY_LENGTH`, `MAX_MSG_LENGTH`, `PBKDF2_DEFAULT_ITERATIONS`, `PBKDF2_DEFAULT_ITERATIONS_SHA512`, `EMPTY_BUFFER`, `EC_GROUP_ORDER`, `ZERO32`, `ERROR_BAD_MAC`, `ERROR_BAD_SIGNATURE`, `ERROR_BAD_PRIVATE_KEY`, `ERROR_BAD_PUBLIC_KEY`, `ERROR_BAD_EPHEM_PRIVATE_KEY`, `ERROR_ECIES_SERIALIZED_LENGTH`, `ERROR_AES_IV_LENGTH`, `ERROR_AES_KEY_LENGTH`, `ERROR_AES_PKCS7_PADDING`, `ERROR_AES_GCM_KEY_LENGTH`, `ERROR_AES_GCM_NONCE_LENGTH`, `ERROR_AES_GCM_CIPHERTEXT_LENGTH`, `ERROR_EMPTY_MESSAGE`, `ERROR_MESSAGE_TOO_LONG`
+`HEX_ENC`, `UTF8_ENC`, `BINARY_ENC`, `ENCRYPT_OP`, `DECRYPT_OP`, `SIGN_OP`, `VERIFY_OP`, `LENGTH_0`, `LENGTH_1`, `LENGTH_12`, `LENGTH_16`, `LENGTH_24`, `LENGTH_32`, `LENGTH_64`, `LENGTH_128`, `LENGTH_256`, `LENGTH_512`, `LENGTH_1024`, `AES_LENGTH`, `HMAC_LENGTH`, `AES_BROWSER_ALGO`, `HMAC_BROWSER_ALGO`, `HMAC_BROWSER`, `SHA256_BROWSER_ALGO`, `SHA512_BROWSER_ALGO`, `AES_NODE_ALGO`, `HMAC_NODE_ALGO`, `SHA256_NODE_ALGO`, `SHA512_NODE_ALGO`, `RIPEMD160_NODE_ALGO`, `PBKDF2_DIGEST_SHA256`, `PBKDF2_DIGEST_SHA512`, `HKDF_DIGEST_SHA256`, `HKDF_DIGEST_SHA384`, `HKDF_DIGEST_SHA512`, `PREFIX_LENGTH`, `KEY_LENGTH`, `IV_LENGTH`, `AES_GCM_NONCE_LENGTH`, `AES_GCM_ENVELOPE_NONCE_MAX_LENGTH`, `AES_GCM_TAG_LENGTH`, `XCHACHA_KEY_LENGTH`, `XCHACHA_NONCE_LENGTH`, `XCHACHA_TAG_LENGTH`, `MAC_LENGTH`, `DECOMPRESSED_LENGTH`, `PREFIXED_KEY_LENGTH`, `PREFIXED_DECOMPRESSED_LENGTH`, `ECIES_SERIALIZED_MIN_LENGTH`, `MAX_KEY_LENGTH`, `MAX_MSG_LENGTH`, `PBKDF2_DEFAULT_ITERATIONS`, `PBKDF2_DEFAULT_ITERATIONS_SHA512`, `EMPTY_BUFFER`, `EC_GROUP_ORDER`, `ZERO32`, `ERROR_BAD_MAC`, `ERROR_BAD_SIGNATURE`, `ERROR_BAD_PRIVATE_KEY`, `ERROR_BAD_PUBLIC_KEY`, `ERROR_BAD_EPHEM_PRIVATE_KEY`, `ERROR_ECIES_SERIALIZED_LENGTH`, `ERROR_AES_IV_LENGTH`, `ERROR_AES_KEY_LENGTH`, `ERROR_AES_PKCS7_PADDING`, `ERROR_AES_GCM_KEY_LENGTH`, `ERROR_AES_GCM_NONCE_LENGTH`, `ERROR_AES_GCM_CIPHERTEXT_LENGTH`, `ERROR_XCHACHA_KEY_LENGTH`, `ERROR_XCHACHA_NONCE_LENGTH`, `ERROR_XCHACHA_CIPHERTEXT_LENGTH`, `ERROR_XCHACHA_DECRYPT`, `ERROR_HKDF_DIGEST`, `ERROR_HKDF_IKM`, `ERROR_HKDF_SALT`, `ERROR_HKDF_INFO`, `ERROR_HKDF_PRK`, `ERROR_HKDF_LENGTH`, `ERROR_EMPTY_MESSAGE`, `ERROR_MESSAGE_TOO_LONG`
 
 Post-quantum: `ML_KEM_1024_PUBLIC_KEY_LENGTH`, `ML_KEM_1024_SECRET_KEY_LENGTH`, `ML_KEM_1024_CIPHERTEXT_LENGTH`, `ML_KEM_SHARED_SECRET_LENGTH`, `ML_KEM_SEED_LENGTH`, `ML_KEM_ENCAPS_MSG_LENGTH`, `P384_SECRET_KEY_LENGTH`, `P384_PUBLIC_KEY_UNCOMPRESSED_LENGTH`, `P384_SHARED_SECRET_LENGTH`, `HYBRID_KEM_SUITE`, `HYBRID_KEM_KEY_LENGTH`, `HYBRID_KEM_IV_LENGTH`, `HPKE_MODE_BASE`, `HPKE_KEM_MLKEM1024_P384`, `HPKE_KDF_HKDF_SHA384`, `HPKE_AEAD_AES_256_GCM`, `HPKE_PUBLIC_KEY_LENGTH`, `HPKE_SECRET_KEY_LENGTH`, `HPKE_ENC_LENGTH`, `HPKE_ENCAPS_RANDOMNESS_LENGTH`, `HPKE_KEY_LENGTH`, `HPKE_NONCE_LENGTH`, `HYBRID_KEM_WIRE_VERSION`, `HYBRID_KEM_SERIALIZED_MIN_LENGTH`, `HPKE_SERIALIZED_MIN_LENGTH`, `ERROR_ML_KEM_PUBLIC_KEY`, `ERROR_ML_KEM_SECRET_KEY`, `ERROR_ML_KEM_CIPHERTEXT_LENGTH`, `ERROR_ML_KEM_SEED_LENGTH`, `ERROR_ML_KEM_ENCAPS_MSG_LENGTH`, `ERROR_HYBRID_KEM_PUBLIC_KEY`, `ERROR_HYBRID_KEM_SECRET_KEY`, `ERROR_HYBRID_KEM_CONTEXT`, `ERROR_HYBRID_KEM_PLAINTEXT`, `ERROR_HYBRID_KEM_IV_LENGTH`, `ERROR_HYBRID_KEM_DECRYPT`, `ERROR_HYBRID_KEM_ENCRYPTED`, `ERROR_HPKE_PUBLIC_KEY`, `ERROR_HPKE_SECRET_KEY`, `ERROR_HPKE_SEED_LENGTH`, `ERROR_HPKE_INPUT`, `ERROR_HPKE_ENCAPS_RANDOMNESS_LENGTH`, `ERROR_HPKE_DECRYPT`, `ERROR_HPKE_ENCRYPTED`
 
@@ -177,7 +182,7 @@ const nonce = randomBytes(32);
 | `sha256` / `sha256Sync` | `msg: Uint8Array` | `Uint8Array` (32 octets) |
 | `sha256Utf8Hex` / `sha256Utf8HexSync` | `str: string` (UTF-8) | Lowercase hex digest (64 characters) |
 | `sha512` / `sha512Sync` | `msg: Uint8Array` | `Uint8Array` (64 octets) |
-| `ripemd160` / `ripemd160Sync` | `msg: Uint8Array` | `Uint8Array` (20 octets) |
+| `ripemd160` / `ripemd160Sync` | `msg: Uint8Array` | `Uint8Array` (20 octets). **Deprecated** in 2.5; prefer SHA-256 except for legacy Bitcoin addresses. |
 
 **Example**
 
@@ -271,9 +276,33 @@ const msg = utf8ToBuffer(JSON.stringify(body));
 const ok = hmacSha256VerifySync(utf8ToBuffer(secret), msg, base64ToBuffer(macB64));
 ```
 
+<h3 id="mod-encloom-hkdf"><code>encloom/hkdf</code></h3>
+
+**Description.** **HKDF** (RFC 5869) via `@noble/hashes`. Digests: `sha256` (default), `sha384`, `sha512`. `extract`, `expand` and the combined `hkdf`. Output `length` must be an integer from 1 to `255 * HashLen`.
+
+| Function | Summary |
+|----------|---------|
+| `extract` | `ikm`, optional `salt`, optional `digest` → PRK |
+| `expand` | `prk`, `length`, optional `info`, optional `digest` → OKM |
+| `hkdf` | `ikm`, `{ length, digest?, salt?, info? }` → OKM |
+
+**Example**
+
+```ts
+import { hkdf } from "encloom/hkdf";
+import { utf8ToBuffer } from "encloom/helpers/encoding";
+
+const okm = hkdf(ikm, {
+  digest: "sha384",
+  salt,
+  info: utf8ToBuffer("app-context"),
+  length: 32,
+});
+```
+
 <h3 id="mod-encloom-aes"><code>encloom/aes</code></h3>
 
-**Description.** **AES-256-CBC** encryption and decryption with PKCS#7 padding, via `@noble/ciphers`. Key **32** octets, initialization vector **16** octets.
+**Description.** **AES-256-CBC** encryption and decryption with PKCS#7 padding, via `@noble/ciphers`. Key **32** octets, initialization vector **16** octets. **Deprecated** in 2.5: unauthenticated CBC. Prefer [`encloom/aes-gcm`](#mod-encloom-aes-gcm). Removed from the package root in 3.0.
 
 **Warning.** This module does **not** authenticate ciphertexts. Alone, CBC + PKCS#7 can enable padding-oracle attacks if decrypt errors reach an attacker. Prefer [`encloom/aes-gcm`](#mod-encloom-aes-gcm), or apply HMAC (encrypt-then-MAC) and verify before decrypting. ECIES already MACs before AES-CBC decrypt.
 
@@ -296,7 +325,7 @@ const pt = await aesCbcDecrypt(iv, key, ct);
 
 <h3 id="mod-encloom-aes-gcm"><code>encloom/aes-gcm</code></h3>
 
-**Description.** **AES-GCM** (128-bit tag) via `@noble/ciphers`, Web Crypto–compatible layout (`ciphertext || tag`). Low-level helpers take raw keys (16 / 24 / 32 octets) and nonce (≥ 8 octets; **12** recommended, see `AES_GCM_NONCE_LENGTH`). High-level helpers cover JSON + passphrase (AES-128, hex wire) and JSON + random AES-256 key (Base64 / Base64url envelope). For that JSON envelope, the default random nonce length is **`AES_GCM_NONCE_LENGTH`**; you may pass a larger **`nonceByteLength`** (up to **`AES_GCM_ENVELOPE_NONCE_MAX_LENGTH`**) as the optional second argument to **`encryptJsonAes256GcmSync`** / **`encryptJsonAes256Gcm`** when you need to match an existing wire with a longer `iv`.
+**Description.** **AES-GCM** (128-bit tag) via `@noble/ciphers`, Web Crypto–compatible layout (`ciphertext || tag`). Low-level helpers take raw keys (16 / 24 / 32 octets) and nonce (≥ 8 octets). **Use a 12-byte nonce** (`AES_GCM_NONCE_LENGTH`); NIST SP 800-38D recommends 96-bit nonces. Empty plaintext is supported (ciphertext is exactly the 16-byte tag). High-level JSON helpers are **deprecated** in 2.5 (see [Deprecated in 2.5](#sec-deprecated-25)). For the JSON envelope, the default random nonce length is **`AES_GCM_NONCE_LENGTH`**; you may pass a larger **`nonceByteLength`** (up to **`AES_GCM_ENVELOPE_NONCE_MAX_LENGTH`**) as the optional second argument to **`encryptJsonAes256GcmSync`** / **`encryptJsonAes256Gcm`** when you need to match an existing wire with a longer `iv`.
 
 | Function | Summary |
 |----------|---------|
@@ -433,6 +462,39 @@ const wireLong = await encryptJsonAes256Gcm({ x: 1 }, 64);
 await decryptJsonAes256Gcm(wireLong);
 ```
 
+<h3 id="mod-encloom-xchacha"><code>encloom/xchacha</code></h3>
+
+**Description.** **XChaCha20-Poly1305** via `@noble/ciphers`. Key **32** octets, nonce **24** octets, tag **16** octets. Layout: `ciphertext || tag`. Empty plaintext is allowed. A 24-byte nonce makes random nonces safe well beyond the ~2^32 message birthday bound of AES-GCM with 96-bit nonces.
+
+| Function | Summary |
+|----------|---------|
+| `xchachaEncrypt` / `xchachaEncryptSync` | `nonce`, `key`, `plaintext`, optional `aad` → ciphertext with tag |
+| `xchachaDecrypt` / `xchachaDecryptSync` | `nonce`, `key`, `ciphertext` (+ optional `aad`) → plaintext |
+
+**Example**
+
+```ts
+import { xchachaEncryptSync, xchachaDecryptSync } from "encloom/xchacha";
+import { randomBytes } from "encloom/random";
+
+const key = randomBytes(32);
+const nonce = randomBytes(24);
+const ct = xchachaEncryptSync(nonce, key, new Uint8Array([1, 2, 3]));
+const pt = xchachaDecryptSync(nonce, key, ct);
+```
+
+<h3 id="sec-deprecated-25">Deprecated in 2.5</h3>
+
+These APIs still work in 2.5. They are scheduled for removal or a root un-export in **3.0**.
+
+| API | Why | Migrate to |
+|-----|-----|------------|
+| `aes128StringKeyMaterial`, `encryptObjectAes128GcmJsonHex`, `decryptObjectAes128GcmJsonHex` | Passphrase padded with spaces; no KDF | `pbkdf2` + `aesGcmEncryptSync` |
+| `encryptJsonAes256Gcm*`, `decryptJsonAes256Gcm*` | Returned envelope includes the AES `key` | Keep the key separate and use `aesGcmEncryptSync`, or `ecies-p384` / `hybrid-kem` / `hpke` |
+| `encloom/aes` (`aesCbc*`) | Unauthenticated CBC | `aesGcmEncryptSync` / `aesGcmDecryptSync` |
+| `encloom/ecies` | Legacy SHA-512 KDF, no context / version | `ecies-p384`, `hybrid-kem` or `hpke` |
+| `ripemd160` / `ripemd160Sync` | 160-bit digest | `sha256` / `sha256Sync` |
+
 <h3 id="mod-encloom-ecdsa"><code>encloom/ecdsa</code></h3>
 
 **Description.** **ECDSA** key and signature operations on **secp256k1**. Public keys use **SEC1** encoding (compressed or uncompressed).
@@ -440,11 +502,11 @@ await decryptJsonAes256Gcm(wireLong);
 | Function | Summary |
 |----------|---------|
 | `generatePrivate` | Random private key (32 octets). |
-| `generateKeyPair` | `{ privateKey, publicKey }` (uncompressed public key). |
+| `generateKeyPair` | `{ privateKey, publicKey }` (uncompressed public key). `privateKey` is enumerable: do not `JSON.stringify` or log the pair. Sealing it like the PQ / P-384 pairs is planned for 3.0. |
 | `getPublic` / `getPublicCompressed` | Public key derived from private key. |
 | `compress` / `decompress` | SEC1 format conversion. |
-| `sign` | Sign digest; optional third argument `rsvSig` (default `false`: 64 octets; `true`: 65 octets). |
-| `verify` | Valid signature: `void`; invalid: throws. |
+| `sign` | Sign digest; optional third argument `rsvSig` (default `false`: 64 octets; `true`: 65 octets); optional `{ lowS }` (default `false`). `lowS: true` emits canonical low-S (BIP-62 / EIP-2). 3.0 will default to `true`. |
+| `verify` | Valid signature: `void`; invalid: throws. Optional `{ lowS }` (default `false` accepts high-S). Pass `{ lowS: true }` to reject high-S. |
 | `recover` | Recover public key from 65-octet signature and digest. |
 | `signatureExport` | Convert compact or recovered signature to DER encoding. |
 
@@ -483,7 +545,7 @@ const shared = derive(a.privateKey, b.publicKey);
 
 <h3 id="mod-encloom-ecies"><code>encloom/ecies</code></h3>
 
-**Description.** **ECIES** on secp256k1: encrypt to recipient public key; decrypt with private key. Wire format: `serialize` / `deserialize`.
+**Description.** **ECIES** on secp256k1: encrypt to recipient public key; decrypt with private key. Wire format: `serialize` / `deserialize`. **Deprecated** in 2.5 for general use; prefer [`encloom/ecies-p384`](#mod-encloom-ecies-p384), [`encloom/hybrid-kem`](#mod-encloom-hybrid-kem) or [`encloom/hpke`](#mod-encloom-hpke). The module remains for existing secp256k1 wires.
 
 **Key derivation (legacy).** Shared secret → `SHA-512` → encryption key (first 32 octets) + MAC key (last 32). No HKDF/`info` context; kept for wire compatibility (a future major could move to HKDF or HPKE).
 
@@ -516,7 +578,7 @@ const out = await decrypt(alice.privateKey, deserialize(wire));
 bufferToUtf8(out);
 ```
 
-`encloom/ecies` stays as is: same API, same wire. If the other side cannot run ML-KEM-1024 yet, use classical P-384 in [`encloom/ecies-p384`](#mod-encloom-ecies-p384). For quantum-resistant encryption see [Post-quantum encryption](#sec-pq) and [Migrating from `encloom/ecies`](#sec-pq-migration).
+`encloom/ecies` keeps the same API and wire in 2.5, and is deprecated for general use. If the other side cannot run ML-KEM-1024 yet, use classical P-384 in [`encloom/ecies-p384`](#mod-encloom-ecies-p384). For quantum-resistant encryption see [Post-quantum encryption](#sec-pq) and [Migrating from `encloom/ecies`](#sec-pq-migration).
 
 <h3 id="mod-encloom-ecies-p384"><code>encloom/ecies-p384</code></h3>
 
@@ -812,6 +874,8 @@ worker.postMessage({ publicKey, secretKey }); // explicit: both fields arrive
 ```
 
 **Limits.** This is a guard against accidents, not access control. Anyone holding the object can read the secret by name, and `Object.getOwnPropertyNames`, `Reflect.ownKeys` and browser DevTools (when you expand the object) still list hidden fields. The bytes inside each `Uint8Array` stay mutable, so `pair.secretKey.fill(0)` still wipes them. Once you extract `pair.secretKey`, it is a plain `Uint8Array` (or, in `hybrid-kem`, a plain object): `JSON.stringify(pair.secretKey)` serializes every byte. Keep secret fields out of logs, error reports and responses.
+
+`ml-kem.generateKeyPair` always returns `seed`, and `hybrid-kem.generateKeyPair` always returns `mlKemSeed` (the format Go `crypto/mlkem` and Node import). The field is hidden from JSON / inspect, but readable by name. 3.0 may make the seed optional.
 
 **Test vectors.** [`tests/vectors/hybrid-kem-v1.json`](https://github.com/alejandrorodrom/encloom/blob/main/tests/vectors/hybrid-kem-v1.json) (inputs, intermediates `ssKem` / `ssEcdh` / `salt` / `key`, and outputs; the intermediates are cross-checked against `node:crypto` and the Go standard library), [`tests/vectors/hpke-mlkem1024-p384.json`](https://github.com/alejandrorodrom/encloom/blob/main/tests/vectors/hpke-mlkem1024-p384.json) (copied from `draft-ietf-hpke-pq-05`, Appendix A.6), [`tests/vectors/ecies-p384-v1.json`](https://github.com/alejandrorodrom/encloom/blob/main/tests/vectors/ecies-p384-v1.json) (classical P-384 ECIES; same `node:crypto` / Go checks) and [`tests/vectors/ml-kem-1024-acvp.json`](https://github.com/alejandrorodrom/encloom/blob/main/tests/vectors/ml-kem-1024-acvp.json) (a subset of the official NIST ACVP FIPS 203 vectors for ML-KEM-1024: `keyGen`, `encapsulation`, `decapsulation` including implicit rejection, and key checks). The files ship in the npm package under `tests/vectors/`. Run them in your backend to confirm interoperability before shipping.
 
@@ -1340,13 +1404,13 @@ import { KEY_LENGTH, MAX_MSG_LENGTH } from "encloom/constants";
 | `utf8ToBuffer` / `bufferToUtf8` | UTF-8 encode and decode. |
 | `concatBuffers` | Concatenate `Uint8Array` values. |
 | `bufferToHex` | Lowercase hexadecimal string. |
-| `hexToBuffer` | Parse hexadecimal (optional `0x` prefix). |
+| `hexToBuffer` | Parse hexadecimal (optional `0x` prefix). Rejects any pair that is not two hex digits (for example `"1z"`). |
 | `sanitizeHex` | Strip `0x` prefix. |
 | `removeHexLeadingZeros` | Normalize hexadecimal string. |
 | `hexToNumber` | Hexadecimal string to integer. |
 | `bufferToBase64` / `base64ToBuffer` | RFC 4648 Base64 |
 | `bufferToBase64Url` / `base64UrlToBuffer` | Base64url (unpadded encode; decode accepts optional padding) |
-| `aes128StringKeyMaterial` | Passphrase → 16 UTF-8 bytes for AES-128 (throws if not exactly 16) |
+| `aes128StringKeyMaterial` | **Deprecated** in 2.5. Passphrase → 16 UTF-8 bytes for AES-128 (throws if not exactly 16). Use `pbkdf2` instead. |
 
 **Example**
 
@@ -1360,7 +1424,7 @@ bufferToHex(hexToBuffer("0xdead"));
 
 | Function | Summary |
 |----------|---------|
-| `hexToBytes` | Parse a contiguous hex string into an array of byte values (`0`–`255`); if the string has odd length, a leading `0` nibble is implied (unlike `hexToBuffer`, which rejects odd lengths). |
+| `hexToBytes` | Parse a contiguous hex string into an array of byte values (`0`–`255`); if the string has odd length, a leading `0` nibble is implied (unlike `hexToBuffer`, which rejects odd lengths). Rejects any pair that is not two hex digits. |
 
 **Example**
 
@@ -1452,7 +1516,7 @@ const { r, s, v } = splitSignature(sig65Bytes);
 
 <h4 id="mod-helpers-types"><code>helpers/types</code></h4>
 
-**Description.** Type-only module: `Encrypted`, `PreEncryptOpts`, `KeyPair`, `Signature`, `SignResult`, `Pbkdf2Digest`, `Pbkdf2Options`, `Pbkdf2Result`, `AesGcmJsonWire`, and the post-quantum types `MlKemKeyPair`, `MlKemEncapsulation`, `HybridPublicKey`, `HybridSecretKey`, `HybridKeyPair`, `HybridEncrypted`, `HybridEncryptOpts`, `HpkeKeyPair`, `HpkeEncrypted`, `HpkeEncryptOpts` (also re-exported by `encloom/ml-kem`, `encloom/hybrid-kem` and `encloom/hpke`).
+**Description.** Type-only module: `Encrypted`, `PreEncryptOpts`, `KeyPair`, `EcdsaSignOpts`, `Signature`, `SignResult`, `Pbkdf2Digest`, `Pbkdf2Options`, `Pbkdf2Result`, `AesGcmJsonWire`, and the post-quantum types `MlKemKeyPair`, `MlKemEncapsulation`, `HybridPublicKey`, `HybridSecretKey`, `HybridKeyPair`, `HybridEncrypted`, `HybridEncryptOpts`, `HpkeKeyPair`, `HpkeEncrypted`, `HpkeEncryptOpts` (also re-exported by `encloom/ml-kem`, `encloom/hybrid-kem` and `encloom/hpke`).
 
 **Example**
 

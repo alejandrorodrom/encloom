@@ -23,6 +23,15 @@ export interface KeyPair {
   publicKey: Uint8Array;
 }
 
+/**
+ * Optional ECDSA `sign` / `verify` flags.
+ * `lowS: true` requires the lower of `s` and `n - s` (BIP-62 / BIP-146 / EIP-2).
+ * Default remains `lowS: false` in 2.5; 3.0 will default to `true`.
+ */
+export interface EcdsaSignOpts {
+  lowS?: boolean;
+}
+
 export interface Signature {
   r: Uint8Array;
   s: Uint8Array;
@@ -83,6 +92,7 @@ export interface MlKemKeyPair {
   /**
    * 64-byte seed (`d || z`) the pair was derived from. This is the only format
    * Go `crypto/mlkem` and Node `ml-kem-1024` import; treat it as secret material.
+   * Always returned by `generateKeyPair`. 3.0 may make it optional.
    */
   seed: Uint8Array;
   /** Present on pairs from `generateKeyPair`: returns only `{ publicKey }`. */
@@ -124,6 +134,7 @@ export interface HybridKeyPair {
   /**
    * 64-byte ML-KEM-1024 seed (`d || z`) the `mlKemSecretKey` was expanded from.
    * Interoperable with Go `crypto/mlkem` and Node `ml-kem-1024`; treat it as secret material.
+   * Always returned by `generateKeyPair`. 3.0 may make it optional.
    */
   mlKemSeed: Uint8Array;
   /** Present on pairs from `generateKeyPair`: returns only `{ publicKey }`. */

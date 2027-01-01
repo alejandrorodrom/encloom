@@ -24,6 +24,7 @@ import {
   sanitizeRSVSignature,
   splitSignature,
 } from "../src/helpers/util.js";
+import { EC_GROUP_ORDER, ERROR_BAD_SIGNATURE } from "../src/constants.js";
 
 function u8(hex: string): Uint8Array {
   return new Uint8Array(Buffer.from(hex, "hex"));
@@ -387,6 +388,50 @@ describe("ecdsa", () => {
       const der = signatureExport(compact);
       expect(isValidDERSignature(der)).toBe(true);
       expect(Buffer.from(signatureExport(der)).equals(Buffer.from(der))).toBe(true);
+    });
+  });
+
+  describe("lowS option", () => {
+    const n = BigInt(`0x${Buffer.from(EC_GROUP_ORDER).toString("hex")}`);
+
+    function flipS(sig: Uint8Array): Uint8Array {
+      const out = sig.slice();
+      const s = BigInt(`0x${Buffer.from(sig.subarray(32, 64)).toString("hex")}`);
+      const flipped = (n - s).toString(16).padStart(64, "0");
+      out.set(Buffer.from(flipped, "hex"), 32);
+      return out;
+    }
+
+    function isHighS(sig: Uint8Array): boolean {
+      const s = BigInt(`0x${Buffer.from(sig.subarray(32, 64)).toString("hex")}`);
+      return s > n / 2n;
+    }
+
+    it("keeps 2.4 default: high-S and n-s variants still verify", () => {
+      const { privateKey, publicKey } = generateKeyPair();
+      const msg = sha256Sync(utf8ToBuffer("lows-default"));
+      let compact = sign(privateKey, msg, false);
+      if (!isHighS(compact)) compact = flipS(compact);
+      expect(isHighS(compact)).toBe(true);
+      expect(() => {
+        verify(publicKey, msg, compact);
+      }).not.toThrow();
+      expect(() => {
+        verify(publicKey, msg, flipS(compact));
+      }).not.toThrow();
+    });
+
+    it("lowS: true rejects high-S and n-s, and sign emits low-S", () => {
+      const { privateKey, publicKey } = generateKeyPair();
+      const msg = sha256Sync(utf8ToBuffer("lows-strict"));
+      const low = sign(privateKey, msg, false, { lowS: true });
+      expect(isHighS(low)).toBe(false);
+      expect(() => {
+        verify(publicKey, msg, low, { lowS: true });
+      }).not.toThrow();
+      expect(() => {
+        verify(publicKey, msg, flipS(low), { lowS: true });
+      }).toThrow(ERROR_BAD_SIGNATURE);
     });
   });
 });

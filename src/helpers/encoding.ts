@@ -74,11 +74,11 @@ export function hexToBuffer(hex: string): Uint8Array {
   }
   const out = new Uint8Array(clean.length / 2);
   for (let i = 0; i < out.length; i++) {
-    const byte = Number.parseInt(clean.slice(i * 2, i * 2 + 2), 16);
-    if (!Number.isFinite(byte) || byte < 0 || byte > 255) {
+    const pair = clean.slice(i * 2, i * 2 + 2);
+    if (!/^[0-9A-Fa-f]{2}$/.test(pair)) {
       throw new Error("hexToBuffer: invalid hex character");
     }
-    out[i] = byte;
+    out[i] = Number.parseInt(pair, 16);
   }
   return out;
 }
@@ -179,6 +179,8 @@ export function base64UrlToBuffer(str: string): Uint8Array {
  * 16-byte AES-128 raw key from `utf8ToBuffer(key.padEnd(16, " "))`. Must yield exactly 16 UTF-8 bytes
  * (same constraint as Web Crypto `importKey("raw", …)` for AES-128).
  *
+ * @deprecated Since 2.5. Space-padded passphrases are not a KDF. Derive a key with
+ *   `pbkdf2` / `pbkdf2Sync` and encrypt with `aesGcmEncryptSync`. Removed in 3.0.
  * @param key Passphrase.
  * @returns 16 key bytes.
  * @throws {Error} UTF-8 length ≠ 16 after padding.

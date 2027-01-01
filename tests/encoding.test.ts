@@ -38,6 +38,9 @@ describe("encoding", () => {
   it("hexToBuffer rejects invalid hex", () => {
     expect(() => hexToBuffer("abc")).toThrow(/invalid length/);
     expect(() => hexToBuffer("g0")).toThrow(/invalid hex/);
+    expect(() => hexToBuffer("1z")).toThrow(/invalid hex/);
+    expect(() => hexToBuffer("1g")).toThrow(/invalid hex/);
+    expect(() => hexToBuffer("gg")).toThrow(/invalid hex/);
   });
 
   it("sanitizeHex and removeHexLeadingZeros", () => {

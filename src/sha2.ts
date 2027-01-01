@@ -49,6 +49,8 @@ export { sha512Sync };
 
 /**
  * Computes RIPEMD-160 digest.
+ * @deprecated Since 2.5. 160-bit digest (~80-bit collision resistance). Use SHA-256
+ *   unless you need legacy Bitcoin addresses. Removed or moved to a legacy subpath in 3.0.
  * @param msg Input bytes.
  * @returns RIPEMD-160 digest bytes.
  */
@@ -58,6 +60,7 @@ export async function ripemd160(msg: Uint8Array): Promise<Uint8Array> {
 
 /**
  * Computes RIPEMD-160 digest.
+ * @deprecated Since 2.5. See {@link ripemd160}. Removed or moved to a legacy subpath in 3.0.
  * @param msg Input bytes.
  * @returns RIPEMD-160 digest bytes.
  */

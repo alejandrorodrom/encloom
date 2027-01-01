@@ -161,15 +161,43 @@ describe("aes-gcm", () => {
       ).toThrow(ERROR_AES_GCM_NONCE_LENGTH);
     });
 
-    it("rejects ciphertext that is only tag or empty", () => {
+    it("rejects ciphertext shorter than the authentication tag", () => {
       const empty = new Uint8Array(0);
-      const tagOnly = new Uint8Array(AES_GCM_TAG_LENGTH);
+      const short = new Uint8Array(AES_GCM_TAG_LENGTH - 1);
       expect(() => aesGcmDecryptSync(nonce12, key32, empty)).toThrow(
         ERROR_AES_GCM_CIPHERTEXT_LENGTH,
       );
-      expect(() => aesGcmDecryptSync(nonce12, key32, tagOnly)).toThrow(
+      expect(() => aesGcmDecryptSync(nonce12, key32, short)).toThrow(
         ERROR_AES_GCM_CIPHERTEXT_LENGTH,
       );
+    });
+
+    it("round-trips empty plaintext and interoperates with Web Crypto", async () => {
+      const empty = new Uint8Array(0);
+      const ct = aesGcmEncryptSync(nonce12, key32, empty);
+      expect(ct.length).toBe(AES_GCM_TAG_LENGTH);
+      expect(aesGcmDecryptSync(nonce12, key32, ct).length).toBe(0);
+
+      const subtleKey = await webcrypto.subtle.importKey(
+        "raw",
+        key32,
+        { name: "AES-GCM" },
+        false,
+        ["encrypt", "decrypt"],
+      );
+      const subtleCt = new Uint8Array(
+        await webcrypto.subtle.encrypt(
+          { name: "AES-GCM", iv: nonce12, tagLength: 128 },
+          subtleKey,
+          empty,
+        ),
+      );
+      expect(Buffer.from(ct).toString("hex")).toBe(
+        Buffer.from(subtleCt).toString("hex"),
+      );
+      expect(
+        Buffer.from(aesGcmDecryptSync(nonce12, key32, subtleCt)).toString("hex"),
+      ).toBe("");
     });
 
     it("decryptObjectAes128GcmJsonHex throws when wire is too short", () => {
