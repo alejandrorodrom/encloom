@@ -19,7 +19,7 @@ export interface KeyPair {
   privateKey: Uint8Array;
   publicKey: Uint8Array;
   /** Present on pairs from `generateKeyPair`: returns only `{ publicKey }`. */
-  toJSON?(): { publicKey: Uint8Array };
+  toJSON(): { publicKey: Uint8Array };
 }
 
 /**
@@ -142,7 +142,7 @@ export interface MlKemKeyPair {
    */
   seed?: Uint8Array;
   /** Present on pairs from `generateKeyPair`: returns only `{ publicKey }`. */
-  toJSON?(): { publicKey: Uint8Array };
+  toJSON(): { publicKey: Uint8Array };
 }
 
 /** Options for ML-KEM-1024 / hybrid-kem `generateKeyPair`. */
@@ -192,7 +192,7 @@ export interface HybridKeyPair {
    */
   mlKemSeed?: Uint8Array;
   /** Present on pairs from `generateKeyPair`: returns only `{ publicKey }`. */
-  toJSON?(): { publicKey: HybridPublicKey };
+  toJSON(): { publicKey: HybridPublicKey };
 }
 
 /** Output of `encloom/hybrid-kem` encryption. */
@@ -218,7 +218,7 @@ export interface HpkeKeyPair {
   /** Hybrid decapsulation key in 32-byte seed format. */
   secretKey: Uint8Array;
   /** Present on pairs from `generateKeyPair`: returns only `{ publicKey }`. */
-  toJSON?(): { publicKey: Uint8Array };
+  toJSON(): { publicKey: Uint8Array };
 }
 
 /** Output of `encloom/hpke` encryption. */
@@ -241,7 +241,7 @@ export interface EciesP384KeyPair {
   /** P-384 private scalar, 48 bytes big-endian. */
   secretKey: Uint8Array;
   /** Present on pairs from `generateKeyPair`: returns only `{ publicKey }`. */
-  toJSON?(): { publicKey: Uint8Array };
+  toJSON(): { publicKey: Uint8Array };
 }
 
 /** Output of `encloom/ecies-p384` encryption. */
@@ -262,7 +262,7 @@ export interface MlDsaKeyPair {
   publicKey: Uint8Array;
   secretKey: Uint8Array;
   /** Present on pairs from `generateKeyPair`: returns only `{ publicKey }`. */
-  toJSON?(): { publicKey: Uint8Array };
+  toJSON(): { publicKey: Uint8Array };
 }
 
 /** Optional FIPS 204 context string (at most 255 bytes). */

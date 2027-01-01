@@ -98,12 +98,14 @@ export function generateKeyPair(): KeyPair {
 
 /**
  * Converts a compact signature to DER format when needed.
+ * DER input is parsed with the same strict decoder as {@link verify} and
+ * re-encoded canonically. BER / non-canonical encodings are rejected.
  * @param sig Signature bytes in DER, compact, or recovered format.
- * @returns DER-encoded signature bytes.
+ * @returns Canonical DER-encoded signature bytes.
  */
 export function signatureExport(sig: Uint8Array): Uint8Array {
   if (isValidDERSignature(sig)) {
-    return sig;
+    return derEncodeEcdsaSignature(derDecodeEcdsaSignature(sig));
   }
   const compact = sig.length === 65 ? sig.slice(0, 64) : sig;
   if (compact.length !== 64) {

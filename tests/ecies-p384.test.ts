@@ -87,7 +87,7 @@ describe("ecies-p384", () => {
     const pair = generateKeyPair();
     expect(Object.keys(pair)).toEqual(["publicKey"]);
     expect(Object.keys(JSON.parse(JSON.stringify(pair)) as object)).toEqual(["publicKey"]);
-    expect(Object.keys(pair.toJSON?.() ?? {})).toEqual(["publicKey"]);
+    expect(Object.keys(pair.toJSON())).toEqual(["publicKey"]);
     expect(inspect(pair, { depth: Infinity })).not.toMatch(/secretKey|SecretKey/);
     expect(inspect(pair, { showHidden: true, depth: Infinity })).not.toMatch(
       /secretKey|SecretKey/,

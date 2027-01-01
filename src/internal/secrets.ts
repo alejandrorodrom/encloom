@@ -16,7 +16,7 @@ type Inspect = (value: unknown, options?: unknown) => string;
 export function attachSecrets<T extends object, S extends object>(
   target: T,
   secrets: S,
-): T & S {
+): T & S & { toJSON(): { [K in keyof T]: T[K] } } {
   const pair = target as T & S & Record<PropertyKey, unknown>;
   const publicView = (): Record<string, unknown> => {
     const view: Record<string, unknown> = {};
@@ -50,5 +50,5 @@ export function attachSecrets<T extends object, S extends object>(
     writable: false,
     configurable: false,
   });
-  return pair;
+  return pair as T & S & { toJSON(): { [K in keyof T]: T[K] } };
 }

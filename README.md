@@ -18,14 +18,23 @@ Release notes and **breaking changes** are kept in [**CHANGELOG.md**](https://gi
 
 <h3 id="sec-migrate-30">Migrating from 2.5 to 3.0</h3>
 
-3.0 is a breaking release. The package root no longer re-exports AES-CBC, ECIES or RIPEMD-160; those stay on `encloom/aes`, `encloom/ecies` and `encloom/sha2`. Import them by subpath if you still need the legacy wires.
+3.0 is a breaking release. The package root no longer re-exports AES-CBC, ECIES or RIPEMD-160; those stay on `encloom/aes`, `encloom/ecies` and `encloom/sha2`. Import them by subpath if you still need the legacy wires. Those APIs are marked `@deprecated`.
 
 - ECDSA `sign` / `verify` default to **low-S**. Pass `{ lowS: false }` to accept or emit high-S as in 2.x.
 - AES-GCM nonces must be **exactly 12 bytes**.
-- `ml-kem` / `hybrid-kem` `generateKeyPair` omit `seed` / `mlKemSeed` unless you pass `{ includeSeed: true }` (needed to import keys in Go `crypto/mlkem` or Node).
+- `ml-kem` / `hybrid-kem` `generateKeyPair` omit `seed` / `mlKemSeed` unless you pass `{ includeSeed: true }` (needed to import keys in Go `crypto/mlkem`).
 - Public `encrypt` / `encapsulate` no longer take test-only overrides.
 - secp256k1 is provided by **`@noble/curves`**. CodeQL that used to flag `@noble/secp256k1` on the root should look at `@noble/curves` instead. Prefer PQ / P-384 / Ed25519 / X25519 / ML-DSA subpaths to keep secp256k1 out of those bundles.
 - JSON AES helpers and `aes128StringKeyMaterial` are gone. Derive a key with `pbkdf2`, `argon2id` or `scrypt`, then call `aesGcmEncryptSync`.
+
+**Stored AES JSON data.** 3.0 cannot call the removed helpers. Decrypt remaining records, then re-encrypt with a KDF-derived key and `aesGcmEncryptSync`.
+
+- `encryptObjectAes128GcmJsonHex` stored lowercase hex `nonce (12 bytes) || ciphertext||tag`. Rebuild the 16-byte key as UTF-8 of `passphrase.padEnd(16, " ")` **only** to recover old records (that padding was not a KDF: `"a"` and `"a "` produced the same key). Then `aesGcmDecryptSync(nonce, key, ciphertext)` and `JSON.parse` the UTF-8 plaintext.
+- `encryptJsonAes256Gcm*` stored `{ iv, key, stream }` as Base64 `iv` / `stream` and unpadded Base64url `key`. Decode those three fields and call `aesGcmDecryptSync`. The envelope included the AES key in the clear: if you persisted the whole object, treat that key as exposed. If `iv` is not 12 bytes, decrypt with encloom **2.5.0** first.
+
+**AES-GCM nonces other than 12 bytes.** 2.5 accepted any nonce of 8 bytes or more on `aesGcmEncrypt*` / `aesGcmDecrypt*`, and the JSON envelopes accepted 8–128 bytes. 3.0 throws `ERROR_AES_GCM_NONCE_LENGTH` unless the nonce is exactly 12 bytes. Open those ciphertexts with encloom 2.5.0, then re-encrypt with a 12-byte nonce.
+
+**ECDSA DER and low-S.** 3.0 `verify` rejects BER / non-canonical DER that 2.5 accepted: leftover bytes, non-minimal lengths, negative INTEGERs and redundant leading zeros. Compact 64-byte and recovered 65-byte signatures are unchanged except for the low-S default. Convert stored compact signatures to canonical DER with `signatureExport` if you need DER. BER signatures that only 2.5 accepted must be verified with 2.5.0 or replaced. High-S compact or recovered signatures can still be verified with `{ lowS: false }`.
 
 <h2 id="sec-description">Overview</h2>
 
@@ -104,7 +113,7 @@ Symbols exported per import path (types compile-time only). First column → [Mo
 | [`encloom/ecies-p384`](#mod-encloom-ecies-p384) | `generateKeyPair`, `encrypt`, `encryptSync`, `decrypt`, `decryptSync`, `serialize`, `deserialize`; types `EciesP384KeyPair`, `EciesP384Encrypted` |
 | [`encloom/ml-kem`](#mod-encloom-ml-kem) | `generateKeyPair`, `encapsulate`, `decapsulate`; types `MlKemKeyPair`, `MlKemEncapsulation`, `MlKemGenerateKeyPairOpts` |
 | [`encloom/hybrid-kem`](#mod-encloom-hybrid-kem) | `generateKeyPair`, `encrypt`, `encryptSync`, `decrypt`, `decryptSync`, `serialize`, `deserialize`; types `HybridPublicKey`, `HybridSecretKey`, `HybridKeyPair`, `HybridEncrypted` |
-| [`encloom/hpke`](#mod-encloom-hpke) | `generateKeyPair`, `encrypt`, `encryptSync`, `decrypt`, `decryptSync`, `serialize`, `deserialize`; types `HpkeKeyPair`, `HpkeEncrypted` |
+| [`encloom/hpke`](#mod-encloom-hpke) | `generateKeyPair`, `encrypt`, `encryptSync`, `decrypt`, `decryptSync`, `serialize`, `deserialize`, `serializeV2`, `deserializeV2`; types `HpkeKeyPair`, `HpkeEncrypted` |
 | [`encloom/ml-dsa`](#mod-encloom-ml-dsa) | `mlDsa44`, `mlDsa65`, `mlDsa87` (`generateKeyPair`, `getPublic`, `sign`, `verify`); types `MlDsaKeyPair`, `MlDsaSignOpts` |
 | [`encloom/pbkdf2`](#mod-encloom-pbkdf2) | `pbkdf2`, `pbkdf2Sync` |
 | [`encloom/argon2`](#mod-encloom-argon2) | `argon2id`, `argon2idSync` |
@@ -124,7 +133,7 @@ Symbols exported per import path (types compile-time only). First column → [Mo
 
 Ed25519 / X25519: `ED25519_PRIVATE_KEY_LENGTH`, `ED25519_PUBLIC_KEY_LENGTH`, `ED25519_SIGNATURE_LENGTH`, `X25519_PRIVATE_KEY_LENGTH`, `X25519_PUBLIC_KEY_LENGTH`, `X25519_SHARED_SECRET_LENGTH`, `ERROR_ED25519_PRIVATE_KEY`, `ERROR_ED25519_PUBLIC_KEY`, `ERROR_ED25519_SIGNATURE`, `ERROR_ED25519_MESSAGE`, `ERROR_X25519_PRIVATE_KEY`, `ERROR_X25519_PUBLIC_KEY`, `ERROR_X25519_DERIVE`
 
-Post-quantum: `ML_KEM_1024_PUBLIC_KEY_LENGTH`, `ML_KEM_1024_SECRET_KEY_LENGTH`, `ML_KEM_1024_CIPHERTEXT_LENGTH`, `ML_KEM_SHARED_SECRET_LENGTH`, `ML_KEM_SEED_LENGTH`, `ML_KEM_ENCAPS_MSG_LENGTH`, `P384_SECRET_KEY_LENGTH`, `P384_PUBLIC_KEY_UNCOMPRESSED_LENGTH`, `P384_SHARED_SECRET_LENGTH`, `HYBRID_KEM_SUITE`, `HYBRID_KEM_KEY_LENGTH`, `HYBRID_KEM_IV_LENGTH`, `HPKE_MODE_BASE`, `HPKE_KEM_MLKEM1024_P384`, `HPKE_KDF_HKDF_SHA384`, `HPKE_AEAD_AES_256_GCM`, `HPKE_PUBLIC_KEY_LENGTH`, `HPKE_SECRET_KEY_LENGTH`, `HPKE_ENC_LENGTH`, `HPKE_ENCAPS_RANDOMNESS_LENGTH`, `HPKE_KEY_LENGTH`, `HPKE_NONCE_LENGTH`, `HYBRID_KEM_WIRE_VERSION`, `HYBRID_KEM_SERIALIZED_MIN_LENGTH`, `HPKE_SERIALIZED_MIN_LENGTH`, `ERROR_ML_KEM_PUBLIC_KEY`, `ERROR_ML_KEM_SECRET_KEY`, `ERROR_ML_KEM_CIPHERTEXT_LENGTH`, `ERROR_ML_KEM_SEED_LENGTH`, `ERROR_ML_KEM_ENCAPS_MSG_LENGTH`, `ERROR_HYBRID_KEM_PUBLIC_KEY`, `ERROR_HYBRID_KEM_SECRET_KEY`, `ERROR_HYBRID_KEM_CONTEXT`, `ERROR_HYBRID_KEM_PLAINTEXT`, `ERROR_HYBRID_KEM_IV_LENGTH`, `ERROR_HYBRID_KEM_DECRYPT`, `ERROR_HYBRID_KEM_ENCRYPTED`, `ERROR_HPKE_PUBLIC_KEY`, `ERROR_HPKE_SECRET_KEY`, `ERROR_HPKE_SEED_LENGTH`, `ERROR_HPKE_INPUT`, `ERROR_HPKE_ENCAPS_RANDOMNESS_LENGTH`, `ERROR_HPKE_DECRYPT`, `ERROR_HPKE_ENCRYPTED`
+Post-quantum: `ML_KEM_1024_PUBLIC_KEY_LENGTH`, `ML_KEM_1024_SECRET_KEY_LENGTH`, `ML_KEM_1024_CIPHERTEXT_LENGTH`, `ML_KEM_SHARED_SECRET_LENGTH`, `ML_KEM_SEED_LENGTH`, `ML_KEM_ENCAPS_MSG_LENGTH`, `P384_SECRET_KEY_LENGTH`, `P384_PUBLIC_KEY_UNCOMPRESSED_LENGTH`, `P384_SHARED_SECRET_LENGTH`, `HYBRID_KEM_SUITE`, `HYBRID_KEM_KEY_LENGTH`, `HYBRID_KEM_IV_LENGTH`, `HPKE_MODE_BASE`, `HPKE_KEM_MLKEM1024_P384`, `HPKE_KDF_HKDF_SHA384`, `HPKE_AEAD_AES_256_GCM`, `HPKE_PUBLIC_KEY_LENGTH`, `HPKE_SECRET_KEY_LENGTH`, `HPKE_ENC_LENGTH`, `HPKE_ENCAPS_RANDOMNESS_LENGTH`, `HPKE_KEY_LENGTH`, `HPKE_NONCE_LENGTH`, `HYBRID_KEM_WIRE_VERSION`, `HYBRID_KEM_SERIALIZED_MIN_LENGTH`, `HPKE_SERIALIZED_MIN_LENGTH`, `HPKE_WIRE_VERSION_V2`, `HPKE_V2_SERIALIZED_MIN_LENGTH`, `ERROR_ML_KEM_PUBLIC_KEY`, `ERROR_ML_KEM_SECRET_KEY`, `ERROR_ML_KEM_CIPHERTEXT_LENGTH`, `ERROR_ML_KEM_SEED_LENGTH`, `ERROR_ML_KEM_ENCAPS_MSG_LENGTH`, `ERROR_HYBRID_KEM_PUBLIC_KEY`, `ERROR_HYBRID_KEM_SECRET_KEY`, `ERROR_HYBRID_KEM_CONTEXT`, `ERROR_HYBRID_KEM_PLAINTEXT`, `ERROR_HYBRID_KEM_IV_LENGTH`, `ERROR_HYBRID_KEM_DECRYPT`, `ERROR_HYBRID_KEM_ENCRYPTED`, `ERROR_HPKE_PUBLIC_KEY`, `ERROR_HPKE_SECRET_KEY`, `ERROR_HPKE_SEED_LENGTH`, `ERROR_HPKE_INPUT`, `ERROR_HPKE_ENCAPS_RANDOMNESS_LENGTH`, `ERROR_HPKE_DECRYPT`, `ERROR_HPKE_ENCRYPTED`
 
 P-384 ECIES: `ECIES_P384_SUITE`, `ECIES_P384_KEY_LENGTH`, `ECIES_P384_IV_LENGTH`, `ECIES_P384_WIRE_VERSION`, `ECIES_P384_SERIALIZED_MIN_LENGTH`, `ERROR_ECIES_P384_PUBLIC_KEY`, `ERROR_ECIES_P384_SECRET_KEY`, `ERROR_ECIES_P384_CONTEXT`, `ERROR_ECIES_P384_PLAINTEXT`, `ERROR_ECIES_P384_IV_LENGTH`, `ERROR_ECIES_P384_DECRYPT`, `ERROR_ECIES_P384_ENCRYPTED`
 
@@ -215,7 +224,7 @@ const nonce = randomBytes(32);
 | `sha256` / `sha256Sync` | `msg: Uint8Array` | `Uint8Array` (32 octets) |
 | `sha256Utf8Hex` / `sha256Utf8HexSync` | `str: string` (UTF-8) | Lowercase hex digest (64 characters) |
 | `sha512` / `sha512Sync` | `msg: Uint8Array` | `Uint8Array` (64 octets) |
-| `ripemd160` / `ripemd160Sync` | `msg: Uint8Array` | `Uint8Array` (20 octets). Legacy Bitcoin addresses only; available on `encloom/sha2`, not from the package root. |
+| `ripemd160` / `ripemd160Sync` | `msg: Uint8Array` | `Uint8Array` (20 octets). `@deprecated`. Legacy Bitcoin addresses only; available on `encloom/sha2`, not from the package root. |
 
 **Example**
 
@@ -335,7 +344,7 @@ const okm = hkdf(ikm, {
 
 <h3 id="mod-encloom-aes"><code>encloom/aes</code></h3>
 
-**Description.** **AES-256-CBC** encryption and decryption with PKCS#7 padding, via `@noble/ciphers`. Key **32** octets, initialization vector **16** octets. Legacy unauthenticated CBC. Prefer [`encloom/aes-gcm`](#mod-encloom-aes-gcm). Available only as `encloom/aes`.
+**Description.** **AES-256-CBC** encryption and decryption with PKCS#7 padding, via `@noble/ciphers`. Key **32** octets, initialization vector **16** octets. `@deprecated` unauthenticated CBC. Prefer [`encloom/aes-gcm`](#mod-encloom-aes-gcm). Available only as `encloom/aes`.
 
 **Warning.** This module does **not** authenticate ciphertexts. Alone, CBC + PKCS#7 can enable padding-oracle attacks if decrypt errors reach an attacker. Prefer [`encloom/aes-gcm`](#mod-encloom-aes-gcm), or apply HMAC (encrypt-then-MAC) and verify before decrypting. ECIES already MACs before AES-CBC decrypt.
 
@@ -474,7 +483,7 @@ const pt = xchachaDecryptSync(nonce, key, ct);
 
 <h3 id="sec-legacy-30">Legacy subpaths</h3>
 
-These APIs remain for existing wires. They are not re-exported from the package root.
+These APIs remain for existing wires. They are not re-exported from the package root, and they are marked `@deprecated`.
 
 | API | Why it is legacy | Prefer |
 |-----|------------------|--------|
@@ -495,7 +504,7 @@ These APIs remain for existing wires. They are not re-exported from the package 
 | `sign` | Sign digest; optional third argument `rsvSig` (default `false`: 64 octets; `true`: 65 octets); optional `{ lowS }` (default `true` emits canonical low-S, BIP-62 / EIP-2). Pass `{ lowS: false }` to allow high-S. |
 | `verify` | Valid signature: `void`; invalid: throws. DER signatures must be canonical (no BER / leftover bytes). Optional `{ lowS }` (default `true` rejects high-S). Pass `{ lowS: false }` to accept both `s` and `n - s`. |
 | `recover` | Recover public key from 65-octet signature and digest. |
-| `signatureExport` | Convert compact or recovered signature to DER encoding. |
+| `signatureExport` | Convert compact or recovered signature to canonical DER. Non-canonical DER is rejected. |
 
 **Example**
 
@@ -577,7 +586,7 @@ const shared = derive(a.privateKey, b.publicKey);
 
 <h3 id="mod-encloom-ecies"><code>encloom/ecies</code></h3>
 
-**Description.** **ECIES** on secp256k1: encrypt to recipient public key; decrypt with private key. Wire format: `serialize` / `deserialize`. Legacy: available only as `encloom/ecies`. Prefer [`encloom/ecies-p384`](#mod-encloom-ecies-p384), [`encloom/hybrid-kem`](#mod-encloom-hybrid-kem) or [`encloom/hpke`](#mod-encloom-hpke). The module remains for existing secp256k1 wires.
+**Description.** **ECIES** on secp256k1: encrypt to recipient public key; decrypt with private key. Wire format: `serialize` / `deserialize`. `@deprecated`: available only as `encloom/ecies`. Prefer [`encloom/ecies-p384`](#mod-encloom-ecies-p384), [`encloom/hybrid-kem`](#mod-encloom-hybrid-kem) or [`encloom/hpke`](#mod-encloom-hpke). The module remains for existing secp256k1 wires.
 
 **Key derivation (legacy).** Shared secret → `SHA-512` → encryption key (first 32 octets) + MAC key (last 32). No HKDF/`info` context; kept for wire compatibility (a future major could move to HKDF or HPKE).
 
@@ -826,12 +835,12 @@ ECIES on secp256k1 is broken by a large quantum computer ("harvest now, decrypt 
 |---|---|---|
 | Recipient public key | 1568 (ML-KEM) + 97 (P-384) bytes | 1665 bytes |
 | Recipient secret key | 3168 (ML-KEM) + 48 (P-384) bytes | 32 bytes (seed) |
-| Per-message overhead | 1568 + 97 + 12 + 16 = **1693** bytes (**1694** with `serialize`, +1 version byte) | 1665 + 16 = **1681** bytes (same with `serialize`) |
+| Per-message overhead | 1568 + 97 + 12 + 16 = **1693** bytes (**1694** with `serialize`, +1 version byte) | 1665 + 16 = **1681** bytes (same with `serialize`; **1688** with `serializeV2`) |
 
 **Warnings.**
 
 - `@noble/post-quantum` (ML-KEM) is pre-1.0, self-audited and **has not been independently audited yet**; `@noble/curves`, `@noble/hashes` and `@noble/ciphers` are independently audited. encloom depends on **`@noble/post-quantum` `~0.8.2`**: patch releases (bug and security fixes) reach you without waiting for encloom, while a `0.9` release, which in `0.x` may change behavior, needs a deliberate encloom upgrade that re-runs every test vector. Evaluate this for your threat model.
-- **Store `alg` next to every persisted or transmitted message.** `encloom/ecies-p384` and `encloom/hybrid-kem` both serialize with version byte `0x01`, and `encloom/hpke` has no version byte. Use `ECIES_P384_SUITE`, `HYBRID_KEM_SUITE`, or `hpke-0x0051-0x0002-0x0002` so the recipient picks the matching decryptor. HPKE has no suite-name constant; the three numeric ids (`HPKE_KEM_MLKEM1024_P384`, `HPKE_KDF_HKDF_SHA384`, `HPKE_AEAD_AES_256_GCM`) are `0x0051`, `0x0002` and `0x0002`.
+- **Store `alg` next to every persisted or transmitted message.** `encloom/ecies-p384` and `encloom/hybrid-kem` both serialize with version byte `0x01`. `encloom/hpke` `serialize` has no version byte; `serializeV2` starts with `0x02` and the suite ids. Use `ECIES_P384_SUITE`, `HYBRID_KEM_SUITE`, or `hpke-0x0051-0x0002-0x0002` so the recipient picks the matching decryptor. HPKE has no suite-name constant; the three numeric ids (`HPKE_KEM_MLKEM1024_P384`, `HPKE_KDF_HKDF_SHA384`, `HPKE_AEAD_AES_256_GCM`) are `0x0051`, `0x0002` and `0x0002`.
 - **Do not persist `encloom/hpke` ciphertexts long term on their own.** The KEM `0x0051` is still an IETF draft (`draft-ietf-hpke-pq-05`); a later draft or the final RFC may change the construction. If you store HPKE output, keep an external version/algorithm field next to it (e.g. `{ v, alg: "hpke-0x0051-0x0002-0x0002", enc, ciphertext }`) so you can re-encrypt or migrate. `encloom/hybrid-kem` is fully specified in this README and is not tied to a draft.
 - **GitHub Code Scanning / CodeQL.** If your project runs CodeQL, import **only the subpaths that do not use secp256k1** (`encloom/ml-kem`, `encloom/hybrid-kem`, `encloom/hpke`, `encloom/ml-dsa`, `encloom/ecies-p384`, `encloom/ed25519`, `encloom/x25519`) and avoid the root barrel `"encloom"`: the barrel pulls in secp256k1 (now via `@noble/curves/secp256k1.js`), which can raise CWE-327 alerts that do not apply to those modules. Those bundles do not reference secp256k1 (checked in CI). The root no longer depends on `@noble/secp256k1`.
 - The HPKE KEM `MLKEM1024-P384` (`0x0051`) comes from IETF/IRTF **drafts** (`draft-ietf-hpke-pq`, `draft-irtf-cfrg-concrete-hybrid-kems`). encloom matches the published test vectors of `draft-ietf-hpke-pq-05`; a later draft or the final RFC could change the construction.
@@ -854,7 +863,7 @@ ECIES on secp256k1 is broken by a large quantum computer ("harvest now, decrypt 
 | `encloom/ed25519` | `publicKey` | `privateKey` |
 | `encloom/x25519` | `publicKey` | `privateKey` |
 
-Hidden fields are skipped by `JSON.stringify` (via `toJSON`), `console.log` / `util.inspect` in Node.js (including `{ showHidden: true }`), `Object.keys` / `Object.entries`, object spread (`{ ...pair }`), `Object.assign` and `structuredClone` / `postMessage` / IndexedDB. Reading them by name or by destructuring works as before. Assigning to `pair.secretKey`, `pair.seed` or `pair.publicKey` throws a `TypeError`. The TypeScript types stay the same except for an optional `toJSON?()` on the key-pair interfaces.
+Hidden fields are skipped by `JSON.stringify` (via `toJSON`), `console.log` / `util.inspect` in Node.js (including `{ showHidden: true }`), `Object.keys` / `Object.entries`, object spread (`{ ...pair }`), `Object.assign` and `structuredClone` / `postMessage` / IndexedDB. Reading them by name or by destructuring works as before. Assigning to `pair.secretKey`, `pair.seed` or `pair.publicKey` throws a `TypeError`. The TypeScript types stay the same except for `toJSON()` on the key-pair interfaces.
 
 **Example: an accidental log or response only carries the public key**
 
@@ -1077,7 +1086,7 @@ const wire = serialize(await encrypt(recipient, utf8ToBuffer("hello"), context))
 const plaintext = await decrypt(secretKey, deserialize(wire), context);
 ```
 
-**Example: a backend without encloom (Node.js)** — only `node:crypto` plus any FIPS 203 ML-KEM-1024 library (here `@noble/post-quantum`). The same steps map 1:1 to Java, Go, .NET or Python. In Go, build the ML-KEM key with `mlkem.NewDecapsulationKey1024(mlKemSeed)` — it accepts only the 64-byte seed, so generate the recipient pair on the backend (or persist `mlKemSeed` from `generateKeyPair`) when the backend is Go or Node.js with `crypto/mlkem`.
+**Example: a backend without encloom (Node.js)** — only `node:crypto` plus any FIPS 203 ML-KEM-1024 library (here `@noble/post-quantum`). The same steps map 1:1 to Java, Go, .NET or Python. In Go, build the ML-KEM key with `mlkem.NewDecapsulationKey1024(mlKemSeed)` — it accepts only the 64-byte seed, so generate the recipient pair on the backend (or persist `mlKemSeed` from `generateKeyPair`) when the backend is Go `crypto/mlkem`.
 
 ```ts
 import { createDecipheriv, createECDH, hkdfSync } from "node:crypto";
@@ -1125,16 +1134,17 @@ Validate your implementation against [`tests/vectors/hybrid-kem-v1.json`](https:
 | `encrypt` / `encryptSync` | `recipientPublicKey (1665)`, `plaintext`, `context`, optional `aad` | `HpkeEncrypted` = `{ enc (1665), ciphertext (plaintext length + 16) }` |
 | `decrypt` / `decryptSync` | `recipientSecretKey (32)`, `{ enc, ciphertext }`, `context`, optional `aad` | plaintext |
 | `serialize` / `deserialize` | `HpkeEncrypted` ↔ bytes | `enc (1665) ‖ ciphertext`, the layout of Go `crypto/hpke` `Seal` / `Open` |
+| `serializeV2` / `deserializeV2` | `HpkeEncrypted` ↔ bytes | `version (0x02) ‖ kem ‖ kdf ‖ aead ‖ enc ‖ ciphertext` for storage |
 
 Any problem with `enc`, `ciphertext`, `context` or `aad` raises `ERROR_HPKE_DECRYPT`. `plaintext` and `context` must be `Uint8Array`s (`undefined` / `null` raise `ERROR_HPKE_INPUT`); only `aad` may be omitted.
 
-**Optional binary format.** `serialize(encrypted)` returns `enc ‖ ciphertext` (1681 + plaintext length bytes), exactly what Go `crypto/hpke` `Seal` returns and `Open` expects, so no glue is needed with Go or similar libraries. `deserialize(bytes)` splits it and rejects a short buffer with `ERROR_HPKE_DECRYPT`. This layout carries **no version or suite id**; keep an `alg` field next to it if you persist it. It also does **not** include `aad`: the receiver must obtain the same `aad` bytes separately (or rebuild them, e.g. from a request id) and pass them to `decrypt`.
+**Optional binary format.** `serialize(encrypted)` returns `enc ‖ ciphertext` (1681 + plaintext length bytes), exactly what Go `crypto/hpke` `Seal` returns and `Open` expects, so no glue is needed with Go or similar libraries. `deserialize(bytes)` splits it and rejects a short buffer with `ERROR_HPKE_DECRYPT`. This layout carries **no version or suite id**; keep an `alg` field next to it if you persist it. For storage, `serializeV2` / `deserializeV2` use `0x02 ‖ kem ‖ kdf ‖ aead ‖ enc ‖ ciphertext` (1688 + plaintext length bytes) and reject a short buffer, unknown version or mismatched suite. Neither layout includes `aad`: the receiver must obtain the same `aad` bytes separately (or rebuild them, e.g. from a request id) and pass them to `decrypt`.
 
 **Byte layout.** Both the recipient `publicKey` and `enc` are **1665 bytes**: `ML-KEM-1024 (1568 B) ‖ uncompressed P-384 point (97 B, 0x04 ‖ X ‖ Y)`. `secretKey` is the 32-byte seed (HPKE `skRm`) from which both keys are expanded.
 
 **Mapping the draft test vector.** In [`tests/vectors/hpke-mlkem1024-p384.json`](https://github.com/alejandrorodrom/encloom/blob/main/tests/vectors/hpke-mlkem1024-p384.json) `ikmR` is the *input keying material* of `DeriveKeyPair`, whereas `skRm` is the already derived 32-byte secret key. `generateKeyPair(seed)` treats its seed as **`skRm`**, not `ikmR` (so `generateKeyPair(skRm).publicKey === pkRm`). The draft vector maps `ikmE` to encapsulation randomness, `info` to `context` and `encryptions[0].aad` to `aad`.
 
-> **Persisted data.** `0x0051` is a draft KEM. Do not store `encloom/hpke` ciphertexts long term without an external version/algorithm field; see the [warnings](#sec-pq).
+> **Persisted data.** `0x0051` is a draft KEM. Prefer `serializeV2` or an external version/algorithm field; see the [warnings](#sec-pq).
 
 **Example: generate and publish keys (server side)**
 
@@ -1276,8 +1286,8 @@ mlDsa65.verify(pair.publicKey, msg, sig, { context });
 | KDF / cipher | SHA-512 → AES-256-CBC + HMAC-SHA-256 | HKDF-SHA-384 → AES-256-GCM | HKDF-SHA-384 → AES-256-GCM | HPKE key schedule (HKDF-SHA-384) → AES-256-GCM |
 | Context binding | none | `context` (required) | `context` (required) | `context` (`info`) + optional `aad` |
 | Public key | 65 bytes | 97 bytes | 1568 + 97 bytes | 1665 bytes |
-| Overhead per message | 16 + 33 + 32 = 81 bytes serialized (+ 1–16 bytes CBC padding; 97 bytes for an empty message) | 97 + 12 + 16 = 125 bytes (126 serialized) | 1693 bytes (1694 serialized) | 1681 bytes (same serialized) |
-| Built-in wire format | `serialize` / `deserialize` | optional `serialize` / `deserialize` (versioned) | optional `serialize` / `deserialize` (versioned) | optional `serialize` / `deserialize` (`enc ‖ ciphertext`) |
+| Overhead per message | 16 + 33 + 32 = 81 bytes serialized (+ 1–16 bytes CBC padding; 97 bytes for an empty message) | 97 + 12 + 16 = 125 bytes (126 serialized) | 1693 bytes (1694 serialized) | 1681 bytes (same serialized; 1688 with `serializeV2`) |
+| Built-in wire format | `serialize` / `deserialize` | optional `serialize` / `deserialize` (versioned) | optional `serialize` / `deserialize` (versioned) | optional `serialize` / `deserialize` (`enc ‖ ciphertext`) or `serializeV2` / `deserializeV2` (versioned) |
 
 **Steps.**
 
@@ -1466,7 +1476,7 @@ const derived = await argon2id(utf8ToBuffer("password"));
 
 <h3 id="mod-encloom-scrypt"><code>encloom/scrypt</code></h3>
 
-**Description.** **scrypt** (RFC 7914) via `@noble/hashes`. Output: `key`, `salt`, `N`, `r`, `p`. Random 16-octet salt unless overridden (caller-supplied salt must be at least **16** octets). Password must be non-empty. Defaults follow OWASP: `SCRYPT_DEFAULT_N` (2^17), `SCRYPT_DEFAULT_R` (8), `SCRYPT_DEFAULT_P` (1), 32-octet key. Costs below that floor are rejected unless `allowLegacy: true`. Re-exported from the package root.
+**Description.** **scrypt** (RFC 7914) via `@noble/hashes`. Output: `key`, `salt`, `N`, `r`, `p`. Random 16-octet salt unless overridden (caller-supplied salt must be at least **16** octets). Password must be non-empty. Defaults follow OWASP: `SCRYPT_DEFAULT_N` (2^17), `SCRYPT_DEFAULT_R` (8), `SCRYPT_DEFAULT_P` (1), 32-octet key. The other OWASP rows that trade memory for parallelism (`N=2^16 p=2`, `N=2^15 p=3`, `N=2^14 p=5`, `N=2^13 p=10`, all with `r=8`) are accepted. Costs below that floor are rejected unless `allowLegacy: true`. Re-exported from the package root.
 
 | Function | Input | Output |
 |----------|-------|--------|

@@ -37,7 +37,6 @@ const ENTRIES = {
   xchacha: "src/xchacha.ts",
   random: "src/random.ts",
   sha2: "src/sha2.ts",
-  ripemd160: "src/ripemd160.ts",
   sha3: "src/sha3.ts",
   helpers: "src/helpers/index.ts",
   "helpers/encoding": "src/helpers/encoding.ts",

@@ -252,7 +252,7 @@ describe("ecdsa", () => {
       const pair = generateKeyPair();
       expect(Object.keys(pair)).toEqual(["publicKey"]);
       expect(Object.keys(JSON.parse(JSON.stringify(pair)) as object)).toEqual(["publicKey"]);
-      expect(Object.keys(pair.toJSON?.() ?? {})).toEqual(["publicKey"]);
+      expect(Object.keys(pair.toJSON())).toEqual(["publicKey"]);
       expect(inspect(pair, { depth: Infinity })).not.toMatch(/privateKey|PrivateKey/);
       expect(inspect(pair, { showHidden: true, depth: Infinity })).not.toMatch(
         /privateKey|PrivateKey/,
@@ -408,6 +408,12 @@ describe("ecdsa", () => {
       const der = signatureExport(compact);
       expect(isValidDERSignature(der)).toBe(true);
       expect(Buffer.from(signatureExport(der)).equals(Buffer.from(der))).toBe(true);
+    });
+
+    it("signatureExport rejects BER / non-canonical DER that verify also rejects", () => {
+      const ber =
+        "308145022100813ef79ccefa9a56f7ba805f0e478584fe5f0dd5f567bc09b5123ccbc983236502206ff18a52dcc0336f7af62400a6dd9b810732baf1ff758000d6f613a556eb31ba";
+      expect(() => signatureExport(u8(ber))).toThrow();
     });
   });
 

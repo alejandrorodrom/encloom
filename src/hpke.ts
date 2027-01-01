@@ -19,6 +19,8 @@ import {
   HPKE_NONCE_LENGTH,
   HPKE_SECRET_KEY_LENGTH,
   HPKE_SERIALIZED_MIN_LENGTH,
+  HPKE_V2_SERIALIZED_MIN_LENGTH,
+  HPKE_WIRE_VERSION_V2,
 } from "./constants";
 import { concatBuffers, utf8ToBuffer } from "./helpers/encoding";
 import type { HpkeEncrypted, HpkeKeyPair } from "./helpers/types";
@@ -37,6 +39,13 @@ const HPKE_VERSION_LABEL = utf8ToBuffer("HPKE-v1");
 function i2osp2(value: number): Uint8Array {
   return new Uint8Array([(value >> 8) & 0xff, value & 0xff]);
 }
+
+function readU16(bytes: Uint8Array, offset: number): number {
+  return ((bytes[offset] ?? 0) << 8) | (bytes[offset + 1] ?? 0);
+}
+
+const HPKE_V2_HEADER_LENGTH = 7;
+const HPKE_V2_ENC_END = HPKE_V2_HEADER_LENGTH + HPKE_ENC_LENGTH;
 
 const SUITE_ID = concatBuffers(
   utf8ToBuffer("HPKE"),
@@ -261,5 +270,52 @@ export function deserialize(bytes: Uint8Array): HpkeEncrypted {
   return {
     enc: bytes.slice(0, HPKE_ENC_LENGTH),
     ciphertext: bytes.slice(HPKE_ENC_LENGTH),
+  };
+}
+
+/**
+ * Encodes a payload for storage as
+ * `version (0x02) ‖ kem ‖ kdf ‖ aead ‖ enc (1665) ‖ ciphertext`.
+ * Suite ids are the RFC 9180 values of this module (`0x0051`, `0x0002`, `0x0002`).
+ * Use {@link serialize} when the peer expects Go `crypto/hpke` `enc ‖ ciphertext`.
+ *
+ * @param encrypted Payload from {@link encryptSync} / {@link encrypt}.
+ * @returns Serialized bytes (at least 1688).
+ * @throws {Error} `ERROR_HPKE_ENCRYPTED` when `encrypted` is malformed.
+ */
+export function serializeV2(encrypted: HpkeEncrypted): Uint8Array {
+  assert(isWellFormed(encrypted), ERROR_HPKE_ENCRYPTED);
+  return concatBuffers(
+    new Uint8Array([HPKE_WIRE_VERSION_V2]),
+    i2osp2(HPKE_KEM_MLKEM1024_P384),
+    i2osp2(HPKE_KDF_HKDF_SHA384),
+    i2osp2(HPKE_AEAD_AES_256_GCM),
+    encrypted.enc,
+    encrypted.ciphertext,
+  );
+}
+
+/**
+ * Decodes bytes produced by {@link serializeV2}. Rejects an unknown version or a
+ * suite other than this module's KEM / KDF / AEAD.
+ *
+ * @param bytes Serialized payload.
+ * @returns Payload with copied fields.
+ * @throws {Error} `ERROR_HPKE_DECRYPT` for a non-byte input, a short buffer, an
+ *   unknown version or a mismatched suite.
+ */
+export function deserializeV2(bytes: Uint8Array): HpkeEncrypted {
+  assert(
+    bytes instanceof Uint8Array &&
+      bytes.length >= HPKE_V2_SERIALIZED_MIN_LENGTH &&
+      bytes[0] === HPKE_WIRE_VERSION_V2 &&
+      readU16(bytes, 1) === HPKE_KEM_MLKEM1024_P384 &&
+      readU16(bytes, 3) === HPKE_KDF_HKDF_SHA384 &&
+      readU16(bytes, 5) === HPKE_AEAD_AES_256_GCM,
+    ERROR_HPKE_DECRYPT,
+  );
+  return {
+    enc: bytes.slice(HPKE_V2_HEADER_LENGTH, HPKE_V2_ENC_END),
+    ciphertext: bytes.slice(HPKE_V2_ENC_END),
   };
 }

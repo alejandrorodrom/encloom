@@ -1,8 +1,33 @@
 import { sha256 as sha256Noble } from "@noble/hashes/sha2.js";
 import { bufferToHex, utf8ToBuffer } from "./helpers/encoding";
 import { sha512 as sha512Async, sha512Sync } from "./internal/sha512";
+import {
+  ripemd160 as ripemd160Impl,
+  ripemd160Sync as ripemd160SyncImpl,
+} from "./ripemd160";
 
-export { ripemd160, ripemd160Sync } from "./ripemd160";
+/**
+ * Computes RIPEMD-160 digest.
+ * Legacy Bitcoin addresses only (~80-bit collision resistance). Prefer SHA-256.
+ * Available only as `encloom/sha2`, not from the package root.
+ * @deprecated Since 3.0. 160-bit digest. Prefer `sha256`.
+ * @param msg Input bytes.
+ * @returns RIPEMD-160 digest bytes.
+ */
+export async function ripemd160(msg: Uint8Array): Promise<Uint8Array> {
+  return ripemd160Impl(msg);
+}
+
+/**
+ * Computes RIPEMD-160 digest.
+ * See {@link ripemd160}. Available only as `encloom/sha2`, not from the package root.
+ * @deprecated Since 3.0. 160-bit digest. Prefer `sha256Sync`.
+ * @param msg Input bytes.
+ * @returns RIPEMD-160 digest bytes.
+ */
+export function ripemd160Sync(msg: Uint8Array): Uint8Array {
+  return ripemd160SyncImpl(msg);
+}
 
 /**
  * Computes SHA-256 digest.

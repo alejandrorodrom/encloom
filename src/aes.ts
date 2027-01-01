@@ -9,6 +9,7 @@ import {
  * Encrypts data using AES-256-CBC.
  * Does not authenticate ciphertexts; prefer AES-GCM or encrypt-then-MAC.
  * Legacy: available only as `encloom/aes`, not from the package root.
+ * @deprecated Since 3.0. Unauthenticated AES-256-CBC. Prefer `aesGcmEncryptSync`.
  * @param iv Initialization vector (16 bytes).
  * @param key Encryption key (32 bytes).
  * @param data Plaintext bytes.
@@ -28,6 +29,7 @@ export async function aesCbcEncrypt(
  * padding-oracle attacks if decrypt errors reach an attacker. Prefer AES-GCM
  * or verify a MAC before calling this.
  * Legacy: available only as `encloom/aes`, not from the package root.
+ * @deprecated Since 3.0. Unauthenticated AES-256-CBC. Prefer `aesGcmDecryptSync`.
  * @param iv Initialization vector (16 bytes).
  * @param key Encryption key (32 bytes).
  * @param data Ciphertext bytes.
@@ -45,6 +47,7 @@ export async function aesCbcDecrypt(
  * Encrypts data using AES-256-CBC.
  * Does not authenticate ciphertexts; prefer AES-GCM or encrypt-then-MAC.
  * Legacy: available only as `encloom/aes`, not from the package root.
+ * @deprecated Since 3.0. Unauthenticated AES-256-CBC. Prefer `aesGcmEncryptSync`.
  * @param iv Initialization vector (16 bytes).
  * @param key Encryption key (32 bytes).
  * @param data Plaintext bytes.
@@ -64,6 +67,7 @@ export function aesCbcEncryptSync(
  * padding-oracle attacks if decrypt errors reach an attacker. Prefer AES-GCM
  * or verify a MAC before calling this.
  * Legacy: available only as `encloom/aes`, not from the package root.
+ * @deprecated Since 3.0. Unauthenticated AES-256-CBC. Prefer `aesGcmDecryptSync`.
  * @param iv Initialization vector (16 bytes).
  * @param key Encryption key (32 bytes).
  * @param data Ciphertext bytes.

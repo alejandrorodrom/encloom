@@ -67,6 +67,18 @@ describe("scrypt", () => {
       scryptSync(password, { salt: new Uint8Array(15), allowLegacy: true, N: 16, r: 1 }),
     ).toThrow(/salt must be at least 16/);
     expect(() => scryptSync(password, { salt, N: 2 ** 16 })).toThrow(/OWASP/);
+    expect(() => scryptSync(password, { salt, N: 2 ** 17, r: 4, p: 1 })).toThrow(
+      /OWASP/,
+    );
+    expect(() => scryptSync(password, { salt, N: 2 ** 15, r: 8, p: 2 })).toThrow(
+      /OWASP/,
+    );
+    expect(() => scryptSync(password, { salt, N: 2 ** 14, r: 8, p: 4 })).toThrow(
+      /OWASP/,
+    );
+    expect(() => scryptSync(password, { salt, N: 2 ** 13, r: 8, p: 9 })).toThrow(
+      /OWASP/,
+    );
     expect(() => scryptSync(new Uint8Array(0), { salt })).toThrow(
       /password must not be empty/,
     );
@@ -79,6 +91,33 @@ describe("scrypt", () => {
     expect(out.p).toBe(SCRYPT_DEFAULT_P);
     expect(out.key.length).toBe(32);
   }, 30_000);
+
+  it("accepts OWASP scrypt rows that trade memory for parallelism", () => {
+    for (const [N, p] of [
+      [2 ** 16, 2],
+      [2 ** 15, 3],
+      [2 ** 14, 5],
+      [2 ** 13, 10],
+    ] as const) {
+      const out = scryptSync(password, { salt, N, r: 8, p, keyLength: 32 });
+      const expected = nobleScrypt(password, salt, { N, r: 8, p, dkLen: 32 });
+      expect(out.key).toEqual(expected);
+      expect(out.N).toBe(N);
+      expect(out.p).toBe(p);
+    }
+  }, 30_000);
+
+  it("generates a salt when none is supplied", () => {
+    const out = scryptSync(password, {
+      N: 16,
+      r: 1,
+      p: 1,
+      allowLegacy: true,
+      keyLength: 32,
+    });
+    expect(out.salt.length).toBe(LENGTH_16);
+    expect(out.key.length).toBe(32);
+  });
 
   it("async scrypt matches sync", async () => {
     const opts = {

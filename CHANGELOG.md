@@ -12,8 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`encloom/ed25519`:** Ed25519 (RFC 8032) `generatePrivate`, `generateKeyPair`, `getPublic`, `sign`, `verify`. `sign` / `verify` take the raw message (empty allowed). Verification follows RFC 8032 / FIPS 186-5 (`zip215: false`). Subpath only (not re-exported from the package root).
 - **`encloom/x25519`:** X25519 (RFC 7748) `generatePrivate`, `generateKeyPair`, `getPublic`, `derive`. Low-order peer public keys are rejected. Subpath only.
 - **`encloom/argon2`:** Argon2id (RFC 9106) `argon2id` / `argon2idSync`. Defaults: 16-byte salt, OWASP `m=19456`, `t=2`, `p=1`, 32-octet key. Costs below that floor are rejected unless `allowLegacy: true`. Re-exported from the package root.
-- **`encloom/scrypt`:** scrypt (RFC 7914) `scrypt` / `scryptSync`. Defaults: 16-byte salt, OWASP `N=2^17`, `r=8`, `p=1`, 32-octet key. Same `allowLegacy` policy. Re-exported from the package root.
+- **`encloom/scrypt`:** scrypt (RFC 7914) `scrypt` / `scryptSync`. Defaults: 16-byte salt, OWASP `N=2^17`, `r=8`, `p=1`, 32-octet key. Other OWASP rows that trade memory for parallelism are accepted. Same `allowLegacy` policy. Re-exported from the package root.
 - **`encloom/ml-dsa`:** ML-DSA-44 / 65 / 87 (FIPS 204). `generateKeyPair`, `getPublic`, `sign`, `verify`. Optional 32-byte seed; optional `context` (≤ 255 bytes). `secretKey` is sealed. Subpath only.
+- **`encloom/hpke` `serializeV2` / `deserializeV2`:** optional storage wire `0x02 ‖ kem ‖ kdf ‖ aead ‖ enc ‖ ciphertext`. `serialize` / `deserialize` stay on Go `enc ‖ ciphertext`.
 
 ### Breaking
 
@@ -38,9 +39,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Code that copies a whole ECDSA key pair with `JSON.stringify`, `Object.keys`, spread, `structuredClone`, `postMessage` or IndexedDB now gets only `publicKey`; read `privateKey` by name. Assigning to `pair.privateKey` or `pair.publicKey` throws `TypeError`.
 - ECDSA `verify` rejects BER / non-canonical DER signatures that 2.5 accepted.
-- HPKE stays on `enc ‖ ciphertext` compatible with Go; persist `alg` next to each message. H-11 / HPKE v2 remain out of scope.
+- HPKE `serialize` stays on `enc ‖ ciphertext` compatible with Go. Persist `alg` next to that layout, or use `serializeV2` for a versioned storage envelope.
 - `compareBuffers` remains exported as lexicographic comparison; private-key range checks do not use it.
 - Scorecard is out of scope for 3.0.
+- README migration notes cover stored AES JSON envelopes, AES-GCM nonces other than 12 bytes, and strict DER.
+- `encloom/aes`, `encloom/ecies` and `ripemd160` / `ripemd160Sync` stay on their subpaths and are marked `@deprecated` so the IDE warns.
+- `signatureExport` re-encodes DER with the strict decoder used by `verify`; BER / non-canonical input is rejected.
+- `ripemd160` is bundled into `encloom/sha2` only; `dist/ripemd160` is no longer a separate published entry.
+- Key-pair `toJSON()` is required on the TypeScript interfaces.
 
 ## [2.5.0] - 2027-01-01
 

@@ -27,6 +27,17 @@ function isPowerOfTwo(value: number): boolean {
   return Number.isInteger(value) && value >= 2 && (value & (value - 1)) === 0;
 }
 
+/** OWASP scrypt rows: same r=8 floor, trading memory (N) for parallelism (p). */
+function meetsOwaspScryptFloor(N: number, r: number, p: number): boolean {
+  if (r < SCRYPT_DEFAULT_R) return false;
+  if (N >= 131_072 && p >= 1) return true;
+  if (N >= 65_536 && p >= 2) return true;
+  if (N >= 32_768 && p >= 3) return true;
+  if (N >= 16_384 && p >= 5) return true;
+  if (N >= 8_192 && p >= 10) return true;
+  return false;
+}
+
 function resolveScryptParams(
   password: Uint8Array,
   options?: ScryptOptions,
@@ -49,8 +60,8 @@ function resolveScryptParams(
   assert(Number.isInteger(p) && p >= 1, "scrypt: p must be an integer >= 1");
   if (options?.allowLegacy !== true) {
     assert(
-      N >= SCRYPT_DEFAULT_N && r >= SCRYPT_DEFAULT_R && p >= SCRYPT_DEFAULT_P,
-      `scrypt: costs must be at least N=${String(SCRYPT_DEFAULT_N)}, r=${String(SCRYPT_DEFAULT_R)}, p=${String(SCRYPT_DEFAULT_P)} (OWASP); pass allowLegacy: true to re-derive with lower costs`,
+      meetsOwaspScryptFloor(N, r, p),
+      `scrypt: costs must match an OWASP minimum (N=2^17 p=1, N=2^16 p=2, N=2^15 p=3, N=2^14 p=5, or N=2^13 p=10, with r>=${String(SCRYPT_DEFAULT_R)}); pass allowLegacy: true to re-derive with lower costs`,
     );
   }
 
@@ -79,7 +90,8 @@ function toResult(key: Uint8Array, params: ResolvedScrypt): ScryptResult {
  * Derives a key from a password using scrypt (RFC 7914).
  *
  * Defaults: random 16-byte salt, OWASP `N=2^17`, `r=8`, `p=1`, 32-octet key.
- * Costs below that floor are rejected unless `allowLegacy: true`.
+ * Other OWASP rows that trade memory for parallelism (`N=2^16 p=2`, …, `N=2^13 p=10`)
+ * are accepted. Costs below that floor are rejected unless `allowLegacy: true`.
  *
  * **Blocking:** the sync variant runs on the calling thread. Prefer {@link scrypt}
  * on the main thread and in servers.

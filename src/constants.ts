@@ -111,6 +111,13 @@ export const HPKE_KEY_LENGTH = LENGTH_32;
 export const HPKE_NONCE_LENGTH = LENGTH_12;
 /** `enc (1665) ‖ ciphertext (≥ 16)`, the layout of Go `crypto/hpke` `Seal` / `Open`. */
 export const HPKE_SERIALIZED_MIN_LENGTH = 1681;
+/** HPKE storage wire: version `0x02` plus RFC 9180 suite ids. Distinct from `0x01`. */
+export const HPKE_WIRE_VERSION_V2 = 0x02;
+/**
+ * `version (1) ‖ kem (2) ‖ kdf (2) ‖ aead (2) ‖ enc (1665) ‖ ciphertext (≥ 16)`.
+ * Suite ids are big-endian, matching RFC 9180 `I2OSP`.
+ */
+export const HPKE_V2_SERIALIZED_MIN_LENGTH = 1688;
 
 export const ECIES_P384_SUITE = "P384-HKDFSHA384-A256GCM";
 export const ECIES_P384_KEY_LENGTH = LENGTH_32;

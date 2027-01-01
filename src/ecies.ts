@@ -78,6 +78,7 @@ function getEciesKeysSync(privateKey: Uint8Array, publicKey: Uint8Array) {
  * Encrypts a message with ECIES.
  * Legacy secp256k1 wire: prefer `encloom/ecies-p384`, `encloom/hybrid-kem` or
  * `encloom/hpke` for new work. Available only as `encloom/ecies`, not from the package root.
+ * @deprecated Since 3.0. Legacy secp256k1 ECIES. Prefer `encloom/ecies-p384`, `encloom/hybrid-kem` or `encloom/hpke`.
  * @param publicKeyTo Recipient public key bytes.
  * @param msg Plaintext bytes.
  * @returns Encrypted payload.
@@ -92,6 +93,7 @@ export async function encrypt(
 /**
  * Decrypts an ECIES payload.
  * Normalizes `ephemPublicKey` to uncompressed before the MAC check.
+ * @deprecated Since 3.0. Legacy secp256k1 ECIES. Prefer `encloom/ecies-p384`, `encloom/hybrid-kem` or `encloom/hpke`.
  * @param privateKey Recipient private key bytes.
  * @param opts Encrypted payload.
  * @returns Decrypted plaintext bytes.
@@ -120,6 +122,7 @@ export async function decrypt(
 
 /**
  * Encrypts a message with ECIES using sync primitives.
+ * @deprecated Since 3.0. Legacy secp256k1 ECIES. Prefer `encloom/ecies-p384`, `encloom/hybrid-kem` or `encloom/hpke`.
  * @param publicKeyTo Recipient public key bytes.
  * @param msg Plaintext bytes.
  * @returns Encrypted payload.
@@ -134,6 +137,7 @@ export function encryptSync(
 /**
  * Decrypts an ECIES payload using sync primitives.
  * Normalizes `ephemPublicKey` to uncompressed before the MAC check.
+ * @deprecated Since 3.0. Legacy secp256k1 ECIES. Prefer `encloom/ecies-p384`, `encloom/hybrid-kem` or `encloom/hpke`.
  * @param privateKey Recipient private key bytes.
  * @param opts Encrypted payload.
  * @returns Decrypted plaintext bytes.
@@ -162,6 +166,7 @@ export function decryptSync(
 
 /**
  * Serializes an encrypted payload into a single byte array.
+ * @deprecated Since 3.0. Legacy secp256k1 ECIES. Prefer `encloom/ecies-p384`, `encloom/hybrid-kem` or `encloom/hpke`.
  * @param opts Encrypted payload.
  * @returns Serialized payload bytes.
  */
@@ -172,6 +177,7 @@ export function serialize(opts: Encrypted): Uint8Array {
 
 /**
  * Deserializes a byte array into an encrypted payload object.
+ * @deprecated Since 3.0. Legacy secp256k1 ECIES. Prefer `encloom/ecies-p384`, `encloom/hybrid-kem` or `encloom/hpke`.
  * @param buf Serialized payload bytes.
  * @returns Encrypted payload.
  */

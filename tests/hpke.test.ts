@@ -12,7 +12,12 @@ import {
   HPKE_ENC_LENGTH,
   HPKE_PUBLIC_KEY_LENGTH,
   HPKE_SECRET_KEY_LENGTH,
+  HPKE_AEAD_AES_256_GCM,
+  HPKE_KDF_HKDF_SHA384,
+  HPKE_KEM_MLKEM1024_P384,
   HPKE_SERIALIZED_MIN_LENGTH,
+  HPKE_V2_SERIALIZED_MIN_LENGTH,
+  HPKE_WIRE_VERSION_V2,
 } from "../src/constants.js";
 import { utf8ToBuffer } from "../src/helpers/encoding.js";
 import { encryptSync as encryptSyncInternal } from "../src/internal/hpke.js";
@@ -22,9 +27,11 @@ import {
   decryptSync,
   encrypt,
   deserialize,
+  deserializeV2,
   encryptSync,
   generateKeyPair,
   serialize,
+  serializeV2,
 } from "../src/hpke.js";
 
 interface HpkeVector {
@@ -85,7 +92,7 @@ describe("hpke (MLKEM1024-P384, HKDF-SHA384, AES-256-GCM)", () => {
     const pair = generateKeyPair();
     expect(Object.keys(pair)).toEqual(["publicKey"]);
     expect(Object.keys(JSON.parse(JSON.stringify(pair)) as object)).toEqual(["publicKey"]);
-    expect(Object.keys(pair.toJSON?.() ?? {})).toEqual(["publicKey"]);
+    expect(Object.keys(pair.toJSON())).toEqual(["publicKey"]);
     expect(inspect(pair)).not.toMatch(/secretKey/);
     expect(inspect(pair, { showHidden: true, depth: Infinity })).not.toMatch(
       /secretKey/,
@@ -177,6 +184,58 @@ describe("hpke (MLKEM1024-P384, HKDF-SHA384, AES-256-GCM)", () => {
         expect(() => deserialize(bad)).toThrow(ERROR_HPKE_DECRYPT);
       }
       expect(() => serialize({ ...enc, enc: enc.enc.subarray(1) })).toThrow(
+        ERROR_HPKE_ENCRYPTED,
+      );
+    });
+  });
+
+  describe("serializeV2 / deserializeV2", () => {
+    const { publicKey, secretKey } = generateKeyPair();
+    const enc = encryptSync(publicKey, message, context);
+
+    it("round-trips with version and suite ids", () => {
+      const wire = serializeV2(enc);
+      expect(wire.length).toBe(HPKE_V2_SERIALIZED_MIN_LENGTH - 16 + enc.ciphertext.length);
+      expect(wire[0]).toBe(HPKE_WIRE_VERSION_V2);
+      expect((wire[1] << 8) | wire[2]).toBe(HPKE_KEM_MLKEM1024_P384);
+      expect((wire[3] << 8) | wire[4]).toBe(HPKE_KDF_HKDF_SHA384);
+      expect((wire[5] << 8) | wire[6]).toBe(HPKE_AEAD_AES_256_GCM);
+      expect(wire.subarray(7, 7 + HPKE_ENC_LENGTH)).toEqual(enc.enc);
+      expect(decryptSync(secretKey, deserializeV2(wire), context)).toEqual(message);
+    });
+
+    it("does not change the Go serialize layout", () => {
+      const goWire = serialize(enc);
+      expect(goWire.length).toBe(serializeV2(enc).length - 7);
+      expect(() => deserializeV2(goWire)).toThrow(ERROR_HPKE_DECRYPT);
+    });
+
+    it("accepts a Uint8Array view at a non-zero byteOffset", () => {
+      const wire = serializeV2(enc);
+      const backing = new Uint8Array(wire.length + 9);
+      backing.set(wire, 4);
+      const view = backing.subarray(4, 4 + wire.length);
+      expect(view.byteOffset).toBe(4);
+      expect(deserializeV2(view)).toEqual(enc);
+    });
+
+    it("rejects a short buffer, unknown version or mismatched suite", () => {
+      const wire = serializeV2(enc);
+      const badVersion = wire.slice();
+      badVersion[0] = 0x01;
+      const badKem = wire.slice();
+      badKem[2] = 0x20;
+      const cases = [
+        wire.subarray(0, HPKE_V2_SERIALIZED_MIN_LENGTH - 1),
+        badVersion,
+        badKem,
+        null,
+        "x",
+      ] as unknown as Uint8Array[];
+      for (const bad of cases) {
+        expect(() => deserializeV2(bad)).toThrow(ERROR_HPKE_DECRYPT);
+      }
+      expect(() => serializeV2({ ...enc, enc: enc.enc.subarray(1) })).toThrow(
         ERROR_HPKE_ENCRYPTED,
       );
     });
