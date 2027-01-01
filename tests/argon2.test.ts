@@ -80,22 +80,26 @@ describe("argon2", () => {
     ).toThrow(/8\*p/);
   });
 
-  it("accepts the five OWASP Argon2id rows without allowLegacy", () => {
-    for (const [m, t, p] of [
-      [47_104, 1, 1],
-      [19_456, 2, 1],
-      [12_288, 3, 1],
-      [9_216, 4, 1],
-      [7_168, 5, 1],
-    ] as const) {
+  // Each OWASP row is a separate case: five sync derivations in one test
+  // exceeded Vitest's 5 s default on Node 22/24 under coverage in CI.
+  it.each([
+    [47_104, 1, 1],
+    [19_456, 2, 1],
+    [12_288, 3, 1],
+    [9_216, 4, 1],
+    [7_168, 5, 1],
+  ] as const)(
+    "accepts OWASP Argon2id row m=%i t=%i p=%i without allowLegacy",
+    (m, t, p) => {
       const out = argon2idSync(password, { salt, m, t, p, keyLength: 32 });
       const expected = nobleArgon2id(password, salt, { t, m, p, dkLen: 32 });
       expect(out.key).toEqual(expected);
       expect(out.m).toBe(m);
       expect(out.t).toBe(t);
       expect(out.p).toBe(p);
-    }
-  });
+    },
+    30_000,
+  );
 
   it("uses OWASP defaults when costs are omitted", () => {
     const out = argon2idSync(password, { salt });
